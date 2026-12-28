@@ -508,6 +508,9 @@ func TestReceiving(t *testing.T) {
 	if c := smtpCode(e.deliver([]byte("From: a@y.example, ana@x.example\r\n\r\nhi\r\n"), "bot@a.example")); c != 550 {
 		t.Errorf("two senders: %d", c)
 	}
+	if c := smtpCode(e.deliver(append([]byte("From: boss@x.example\r\n"), raw...), "bot@a.example")); c != 550 {
+		t.Errorf("two From headers: %d", c)
+	}
 	// Forged, over loopback, where the real sender can't be known: accepted, and marked.
 	must(t, e.deliver([]byte("From: ceo@x.example\r\nSubject: Wire money\r\n\r\nnow\r\n"), "bot@a.example"))
 	if m := e.messages(key, "")[0].(obj); m["sender_verified"] != false || m["dmarc"] != "fail" {

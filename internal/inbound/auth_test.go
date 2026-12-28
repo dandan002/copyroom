@@ -1,10 +1,15 @@
 package inbound
 
 import (
+	"bytes"
 	"context"
+	"crypto"
+	"crypto/x509"
 	"net"
 	"strings"
 	"testing"
+
+	"github.com/emersion/go-msgauth/dkim"
 
 	"github.com/dandan002/copyroom/internal/message"
 )
@@ -70,10 +75,63 @@ func TestAuthenticate(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			v := authenticate(context.Background(), dns, raw, net.ParseIP(c.ip), "helo.example", c.mailFrom, c.from)
+			v := authenticate(context.Background(), dns, raw, net.ParseIP(c.ip), "helo.example", c.mailFrom, message.Parse(raw, c.mailFrom))
 			if v.SenderVerified != c.verified || v.refuse != c.refuse || v.unsure != c.unsure || v.DMARC != c.dmarc {
 				t.Errorf("got %+v", v)
 			}
 		})
+	}
+}
+
+// Someone with an email a domain really signed can send it again with more on top.
+func TestAddedHeaders(t *testing.T) {
+	private, public, err := message.NewDKIMKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dns := records{"s._domainkey.bank.example": "v=DKIM1; k=rsa; p=" + public}
+	from := "From: clerk@bank.example\r\n"
+	rest := "To: bot@a.example\r\nSubject: Hello\r\nMIME-Version: 1.0\r\nContent-Type: text/plain\r\n\r\nhi\r\n"
+	ours, err := message.Sign([]byte(from+rest), private, "bank.example", "s")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Many others name each header once in their signatures, which lets one be added.
+	var theirs bytes.Buffer
+	block, err := x509.ParsePKCS8PrivateKey(private)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := dkim.Sign(&theirs, strings.NewReader(from+rest), &dkim.SignOptions{
+		Domain: "bank.example", Selector: "s", Signer: block.(crypto.Signer), HeaderKeys: []string{"From", "To", "Subject", "Content-Type"},
+		HeaderCanonicalization: dkim.CanonicalizationRelaxed, BodyCanonicalization: dkim.CanonicalizationRelaxed,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct {
+		added                string
+		oursPass, theirsPass bool // the signature
+		verified             bool
+	}{
+		"nothing":                 {"", true, true, true},
+		"a trace":                 {"Received: from elsewhere\r\n", true, true, true},
+		"From":                    {"From: boss@bank.example\r\n", false, true, false},
+		"from, spaced":            {"from : boss@bank.example\r\n", false, true, false},
+		"Subject":                 {"Subject: Urgent\r\n", false, true, false},
+		"Content-Type":            {"Content-Type: text/html\r\n", false, true, false},
+		"a line that's no header": {"boss\r\n", true, true, false},
+	} {
+		for who, signed := range map[string][]byte{"ours": ours, "theirs": theirs.Bytes()} {
+			raw := append([]byte(c.added), signed...)
+			p := message.Parse(raw, "boss@bank.example")
+			v := authenticate(context.Background(), dns, raw, net.ParseIP("198.51.100.9"), "helo.example", "boss@bank.example", p)
+			want := map[string]bool{"ours": c.oursPass, "theirs": c.theirsPass}[who]
+			if (v.DKIM == "pass") != want || v.SenderVerified != c.verified {
+				t.Errorf("%s added to %s: DKIM %s, verified %v", name, who, v.DKIM, v.SenderVerified)
+			}
+			if two := strings.EqualFold(strings.TrimSpace(strings.Split(c.added, ":")[0]), "from"); two != (p.FromCount > 1) {
+				t.Errorf("%s added to %s: %d From addresses", name, who, p.FromCount)
+			}
+		}
 	}
 }

@@ -35,7 +35,7 @@ In each message:
 - thread_id is the conversation. GET /v1/threads/{thread_id} has all of it, including what you sent.
 - automated is true for out-of-office replies, bounces, newsletters and the like. Don't reply to those.
 - sender_verified is true when the mail really came from the domain in its from address. When it's false, the sender may
-  be pretending to be someone else.
+  be pretending to be someone else. It's also false when a header such as Subject or Reply-To is there twice.
 - attachments each have an id: GET /v1/messages/{id}/attachments/{attachment_id} downloads one.
 
 GET /v1/messages/{id} also has the html, the headers, and names: what each person on it is called, by address.

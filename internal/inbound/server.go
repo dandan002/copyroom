@@ -147,7 +147,7 @@ func (s *session) Data(r io.Reader) error {
 		return &smtp.SMTPError{Code: 550, EnhancedCode: smtp.EnhancedCode{5, 7, 1}, Message: "More than one From address"}
 	}
 	helo := s.conn.Hostname()
-	v := authenticate(ctx, s.resolver, raw, s.ip, helo, s.from, p.From.Address)
+	v := authenticate(ctx, s.resolver, raw, s.ip, helo, s.from, p)
 	if v.refuse {
 		if v.unsure {
 			return tryLater
