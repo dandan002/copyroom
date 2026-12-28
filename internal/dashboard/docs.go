@@ -54,7 +54,7 @@ func (d *Dashboard) docs(w http.ResponseWriter, r *http.Request) error {
 			kind = "text/javascript; charset=utf-8"
 		}
 		w.Header().Set("Content-Type", kind)
-		w.Write(bytes.Replace(file, []byte(`"https://mail.example.com"`), []byte(strconv.Quote(d.cfg.BaseURL)), 1))
+		w.Write(d.client(file))
 		return nil
 	}
 	i := slices.IndexFunc(docPages, func(p docPage) bool { return p.ID == id })
@@ -69,14 +69,22 @@ func (d *Dashboard) docs(w http.ResponseWriter, r *http.Request) error {
 	} else if c, err := r.Cookie("lang"); err == nil {
 		lang = c.Value
 	}
-	at := max(0, slices.IndexFunc(docLangs, known))
+	return d.render(w, r, http.StatusOK, "docs-"+id, d.docView(docPages[i], docLangs[max(0, slices.IndexFunc(docLangs, known))]))
+}
+
+// client is a client's file with this server's address in it.
+func (d *Dashboard) client(file []byte) []byte {
+	return bytes.Replace(file, []byte(`"https://mail.example.com"`), []byte(strconv.Quote(d.cfg.BaseURL)), 1)
+}
+
+func (d *Dashboard) docView(p docPage, lang docLang) view {
 	var commands []docCommand
 	for _, c := range cli.Docs() {
 		commands = append(commands, docCommand{c, passages(strings.ReplaceAll(c.More, "https://mail.example.com", d.cfg.BaseURL))})
 	}
-	return d.render(w, r, http.StatusOK, "docs-"+id, view{Nav: id, Title: docPages[i].Title, Docs: docPages, D: map[string]any{
-		"Base": d.cfg.BaseURL, "Lang": docLangs[at].ID, "Client": docLangs[at].Client, "Langs": docLangs, "Commands": commands, "MaxMB": d.cfg.MaxMessageBytes >> 20, "PerHour": d.cfg.SendsPerHour, "PerThread": d.cfg.SendsPerThreadHour,
-	}})
+	return view{Nav: p.ID, Title: p.Title, Docs: docPages, D: map[string]any{
+		"Base": d.cfg.BaseURL, "Lang": lang.ID, "Client": lang.Client, "Langs": docLangs, "Commands": commands, "MaxMB": d.cfg.MaxMessageBytes >> 20, "PerHour": d.cfg.SendsPerHour, "PerThread": d.cfg.SendsPerThreadHour,
+	}}
 }
 
 // passages splits a command's help into paragraphs, and what's indented as something to type.

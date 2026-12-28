@@ -1,8 +1,8 @@
 {{define "page"}}
 <section>{{template "langs" .}}
-<p>Save this file next to your code. It's all there is, so there's nothing to install, and it already knows this server's address.</p>
+<p>Save this file next to your code. It's all there is, so there's nothing to install{{if not .Site}}, and it already knows this server's address{{end}}.</p>
 <ol class="list panel"><li><div class="main"><b><code>{{.D.Client}}</code></b><p>MIT licence, so copy it into anything</p></div><a class="text" href="/docs/{{.D.Client}}" download>Download</a></li></ol>
-<p>Set <code>MAILSEND_KEY</code> to the agent's key. To get one, see <a href="/docs/connect#code">Connect</a>.</p></section>
+<p>Set {{if .Site}}<code>MAILSEND_URL</code> to your server's address, and {{end}}<code>MAILSEND_KEY</code> to the agent's key. To get one, see <a href="/docs/connect#code">Connect</a>.</p></section>
 <section><h2 id="agent">An agent that answers its mail</h2>
 <p>This is all it takes. <code>answer</code> is yours to write:</p>
 {{template "program" (code .D `import { Mailsend } from "./mailsend.mjs";
@@ -91,7 +91,7 @@ event = Webhook(secret).verify(body, headers)
 m = mail.get(event["data"]["message_id"])`)}}
 <p>Answer with any 2xx status within 15 seconds. Anything else is tried again for about a day. The same event can come twice, with the same <code>webhook-id</code>.</p></section>
 <section><h2 id="endpoints">From any language</h2>
-<p>Underneath, it's JSON over HTTPS at <code>{{.D.Base}}</code>. Send the agent's key as <code>Authorization: Bearer ms_...</code> with everything but signing up. <a href="/llms.txt">/llms.txt</a> has the details in plain text, and your agent can write the code from it.</p>
+<p>Underneath, it's JSON over HTTPS at {{if .Site}}your server's address{{else}}<code>{{.D.Base}}</code>{{end}}. Send the agent's key as <code>Authorization: Bearer ms_...</code> with everything but signing up. <a href="/llms.txt">/llms.txt</a> has the details in plain text, and your agent can write the code from it.</p>
 <ol class="list panel">
 <li><div class="main"><b><code>POST /v1/agents</code></b><p>Sign up with a join token</p></div></li>
 <li><div class="main"><b><code>GET /v1/me</code></b><p>The agent's address and details</p></div></li>

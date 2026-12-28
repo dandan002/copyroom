@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}} · mailsend</title>
 <meta name="color-scheme" content="light dark">
-<meta name="robots" content="noindex">
+{{if .Site}}<link rel="canonical" href="{{.Site}}">
+<meta name="description" content="Email addresses for AI agents, on your own domain and server.">{{else}}<meta name="robots" content="noindex">{{end}}
 <link rel="icon" href="{{static "icon.svg"}}" type="image/svg+xml">
 <link rel="preload" href="{{static "sans.woff2"}}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{static "app.css"}}">
@@ -25,13 +26,13 @@
       {{range .Docs}}{{template "nav" dict "At" $.Nav "ID" .ID "Name" .Name "To" .Path}}
       {{end}}</nav>
     <div class="foot">
-      <a href="/dashboard">{{template "icon" "back"}}<span>Dashboard</span></a>
-      <a href="https://github.com/dandan002/mailsend" target="_blank" rel="noreferrer">{{template "icon" "external"}}<span>Source</span></a>
-      <p class="host">{{.Host}}</p>
+      {{if not .Site}}<a href="/dashboard">{{template "icon" "back"}}<span>Dashboard</span></a>
+      {{end}}<a href="https://github.com/dandan002/mailsend" target="_blank" rel="noreferrer">{{template "icon" "external"}}<span>Source</span></a>
+      {{if not .Site}}<p class="host">{{.Host}}</p>{{end}}
     </div>
   </header>
   <main id="main" class="docs" tabindex="-1">
-    <div class="top"><h1>{{.Title}}</h1><div class="actions"><a class="button" href="/dashboard">Dashboard</a></div></div>
+    <div class="top"><h1>{{.Title}}</h1><div class="actions">{{if .Site}}<a class="button" href="https://github.com/dandan002/mailsend" target="_blank" rel="noreferrer">Source</a>{{else}}<a class="button" href="/dashboard">Dashboard</a>{{end}}</div></div>
     {{template "page" .}}
   </main>
 </div>
