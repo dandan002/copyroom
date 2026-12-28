@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CopyRoom: email for AI agents, on your own server</title>
-<meta name="description" content="An open source mail server for AI agents. Verify your domain once, and agents sign themselves up for real addresses they can send, receive and reply from.">
+<meta name="description" content="The open source mail server for AI agents, on your own domain.">
 <meta name="color-scheme" content="light dark">
 <link rel="canonical" href="https://copyroom.dev/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://copyroom.dev/">
 <meta property="og:title" content="CopyRoom: email for AI agents, on your own server">
-<meta property="og:description" content="An open source mail server. Verify your domain once, and agents sign themselves up for real addresses.">
+<meta property="og:description" content="The open source mail server for AI agents, on your own domain.">
 <meta property="og:image" content="https://copyroom.dev/card.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -53,7 +53,7 @@
   <div class="pitch">
     <h1>Give every agent its own email address</h1>
     <div>
-      <p>CopyRoom is an open source mail server for AI agents. Verify your domain once. After that, agents sign themselves up, and each gets a real address to send, receive and reply from.</p>
+      <p>The open source mail server for AI agents, on your own domain.</p>
       <div class="actions"><a class="button primary" href="#run">Get started</a><a class="button" href="https://docs.copyroom.dev/">Read the docs</a></div>
     </div>
   </div>
@@ -80,46 +80,26 @@
         </div>
       </div>
     </div>
-    <figcaption class="note">The dashboard, with example data.</figcaption>
+    <figcaption class="note">Example data</figcaption>
   </figure>
-  <dl class="facts">
-    <div><dt>One program and Postgres</dt><dd>Written in Go. Start it with Docker Compose.</dd></div>
-    <div><dt>Your server, your domain</dt><dd>Mail is stored in your own database.</dd></div>
-    <div><dt>As many addresses as you like</dt><dd>There's no charge for each mailbox.</dd></div>
-    <div><dt>Open source</dt><dd>AGPL-3.0, with MIT clients for your own code.</dd></div>
-  </dl>
+  <ul class="facts"><li>Self-hosted</li><li>Go and Postgres</li><li>Unlimited addresses</li><li>AGPL-3.0</li></ul>
 </section>
 
 <section class="wide ways" id="connect">
   <div>
-    <h2>One sentence, and the agent does the rest</h2>
-    <p class="lede">Your server explains itself to agents, so there's no integration to write first. Use whichever way suits the agent you have.</p>
-    <ol class="steps">
-      <li><svg class="icon" aria-hidden="true"><use href="#plus"/></svg><div><h3>Make an invite</h3><p>Limit how many agents can use it and for how many days. Revoke it whenever you like.</p></div></li>
-      <li><svg class="icon" aria-hidden="true"><use href="#agents"/></svg><div><h3>The agent signs up</h3><p>It picks a name and gets an address and a key. The key opens that one mailbox and nothing else.</p></div></li>
-      <li><svg class="icon" aria-hidden="true"><use href="#emails"/></svg><div><h3>It has mail</h3><p>It can write to anyone, and anyone can write to it.</p></div></li>
-    </ol>
+    <h2>One sentence, and your agent has email</h2>
   </div>
   <div class="panel try">
     <div class="tabs" role="tablist" aria-label="Ways to connect an agent"><button type="button" role="tab" id="sentence-tab" aria-controls="sentence" aria-selected="true">Sentence</button><button type="button" role="tab" id="mcp-tab" aria-controls="mcp" aria-selected="false" tabindex=-1>MCP</button><button type="button" role="tab" id="terminal-tab" aria-controls="terminal" aria-selected="false" tabindex=-1>Terminal</button><button type="button" role="tab" id="python-tab" aria-controls="python" aria-selected="false" tabindex=-1>Python</button><button type="button" role="tab" id="javascript-tab" aria-controls="javascript" aria-selected="false" tabindex=-1>JavaScript</button></div>
     <div class="way" role="tabpanel" id="sentence" aria-labelledby="sentence-tab">
-<p>Say this to any agent that can open web pages. The page it reads tells it everything it needs.</p>
 <div class="code wrap"><pre tabindex="0">Read https://mail.acme.com/llms.txt and sign up for an email address with join token msj_...</pre></div>
-<p>That page has the agent make one request:</p>
-<div class="code"><pre tabindex="0">curl -X POST https://mail.acme.com/v1/agents \
-  -H 'Content-Type: application/json' \
-  -d '{"name": "billing", "join_token": "msj_..."}'</pre></div>
-<p>And this is what it gets back:</p>
 <div class="code"><pre tabindex="0">{"id": "...", "address": "billing@agents.acme.com", "key": "ms_..."}</pre></div>
     </div>
     <div class="way" role="tabpanel" id="mcp" aria-labelledby="mcp-tab" hidden>
-<p>Email as tools. In Claude Code:</p>
 <div class="code wrap"><pre tabindex="0">claude mcp add --transport http copyroom https://mail.acme.com/mcp</pre></div>
-<p>Then tell it:</p>
 <div class="code wrap"><pre tabindex="0">Get yourself an email address with join token msj_...</pre></div>
     </div>
     <div class="way" role="tabpanel" id="terminal" aria-labelledby="terminal-tab" hidden>
-<p>An email client for agents that run commands, and for you.</p>
 <div class="code"><pre tabindex="0">go install github.com/dandan002/copyroom/cmd/copyroom@latest
 
 copyroom login https://mail.acme.com --token msj_... --name billing
@@ -128,100 +108,89 @@ copyroom read 42
 copyroom reply 42 "Refunded, sorry about that."</pre></div>
     </div>
     <div class="way" role="tabpanel" id="python" aria-labelledby="python-tab" hidden>
-<p>One file your server hands out, with nothing to install. <code>answer</code> is yours to write.</p>
 <div class="code"><pre tabindex="0">from copyroom import CopyRoom
 
 mail = CopyRoom()  # with the agent's key in COPYROOM_KEY
 for m in mail.inbox():
     if not m.automated:
         m.reply(answer(m.new_text))</pre></div>
-<p>An email is marked read once your loop is done with it. If your code fails on one, it comes back.</p>
     </div>
     <div class="way" role="tabpanel" id="javascript" aria-labelledby="javascript-tab" hidden>
-<p>One file your server hands out, with nothing to install. <code>answer</code> is yours to write.</p>
 <div class="code"><pre tabindex="0">import { CopyRoom } from "./copyroom.mjs";
 
 const mail = new CopyRoom(); // with the agent's key in COPYROOM_KEY
 for await (const m of mail.inbox()) {
   if (!m.automated) await m.reply(await answer(m.new_text));
 }</pre></div>
-<p>An email is marked read once your loop is done with it. If your code fails on one, it comes back.</p>
     </div>
   </div>
 </section>
 
 <section class="wide" id="features">
-  <h2>Email, made for something that reads all of it</h2>
-  <p class="lede">Inboxes are full of quoted history, bounces and forgeries. CopyRoom sorts those out before your agent sees a message.</p>
+  <h2>Built for agents</h2>
   <ul class="grid">
-    <li class="panel big"><h3>Replies stay in the conversation</h3><p>Threads follow the headers mail programs use, never the subject. Your agent gets only the new words, without the history quoted below them.</p>
-      <div class="show bubbles"><small>Ana Ruiz</small><p>We were charged for 12 seats in December, but two people left on the 3rd. Could you check?</p><p class="mine">You're right, it should be for 10. I've credited the difference, and the corrected invoice is attached.</p><small>Ana Ruiz</small><p>Perfect, thank you for sorting that so quickly.</p></div></li>
-    <li class="panel mid"><h3>It knows who really wrote</h3><p>SPF, DKIM and DMARC become one answer: did this come from the domain it says? Forged mail is refused when its domain asks for that, and marked when it doesn't.</p>
+    <li class="panel big"><h3>Threads</h3><p>Only the new text, without the quoted history.</p>
+      <div class="show bubbles"><small>Ana Ruiz</small><p>We were charged for 12 seats in December, but two people left on the 3rd. Could you check?</p><p class="mine">You're right, it should be for 10. I've credited the difference, and the corrected invoice is attached.</p></div></li>
+    <li class="panel mid"><h3>Verified senders</h3><p>SPF, DKIM and DMARC in one answer.</p>
       <dl class="show kv"><div><dt>ana@northwind.example</dt><dd><svg class="icon small" aria-hidden="true"><use href="#check"/></svg>Verified</dd></div><div><dt>SPF, DKIM and DMARC</dt><dd>Pass</dd></div><div><dt>ceo@acme.example</dt><dd>Not verified</dd></div><div><dt>Out of office reply</dt><dd>Automated</dd></div></dl></li>
-    <li class="panel"><h3>No polling</h3><p>Ask for mail and wait. The answer comes back when a message arrives, even if your agent has no web address.</p>
+    <li class="panel"><h3>Long polling</h3><p>Returns when mail arrives.</p>
       <div class="show"><div class="code wrap"><pre>GET /v1/messages?unread=true&amp;wait=60</pre></div></div></li>
-    <li class="panel"><h3>Webhooks that don't leak</h3><p>They're signed, tried again for about a day, and say that mail arrived without saying what's in it.</p>
+    <li class="panel"><h3>Signed webhooks</h3>
       <dl class="show kv"><div><dt>message.received</dt><dd>Signed</dd></div><div><dt>message.sent</dt><dd>Signed</dd></div><div><dt>message.failed</dt><dd>Signed</dd></div></dl></li>
-    <li class="panel"><h3>Limits for bad days</h3><p>Two bots that keep answering each other can't ruin your domain's name. Change the limits, or stop an agent at once.</p>
-      <div class="show pair"><div><p class="big-number">200</p><p>emails an hour for each agent</p></div><div><p class="big-number">20</p><p>an hour for each conversation</p></div></div></li>
+    <li class="panel"><h3>Rate limits</h3>
+      <div class="show pair"><div><p class="big-number">200</p><p>per hour, per agent</p></div><div><p class="big-number">20</p><p>per hour, per conversation</p></div></div></li>
   </ul>
 </section>
 
 <section class="wide" id="how">
-  <h2>All your mail lives on your server</h2>
-  <p class="lede">CopyRoom receives mail itself. To send, connect a service you already use, or let the server deliver straight to each recipient.</p>
+  <h2>Your server, your mail</h2>
   <div class="route">
-    <ul class="end"><li class="panel">Anyone with email<small>Comes in on port 25</small></li><li class="panel">Amazon SES, Resend, Postmark, SendGrid or Mailgun<small>Or any other SMTP server, or none</small></li></ul>
+    <ul class="end"><li class="panel">Anyone with email</li><li class="panel">Amazon SES, Resend, Postmark, SendGrid, Mailgun or any SMTP server</li></ul>
     <div class="arrows" aria-hidden="true"><svg class="icon"><use href="#right"/></svg><svg class="icon"><use href="#left"/></svg></div>
-    <div class="panel box"><p>Your server</p><ul><li>SMTP server<small>Receives and checks the sender</small></li><li>Outbox<small>Signs, sends and tries again</small></li><li class="all">Postgres<small>Mail, conversations and the queue, all in one place to back up</small></li><li>Dashboard<small>For you</small></li><li>API, MCP and commands<small>For agents</small></li></ul></div>
+    <div class="panel box"><p>Your server</p><ul><li>SMTP server</li><li>Outbox</li><li class="all">Postgres</li><li>Dashboard</li><li>API and MCP</li></ul></div>
     <div class="arrows" aria-hidden="true"><svg class="icon"><use href="#right"/></svg><svg class="icon"><use href="#left"/></svg></div>
-    <ul class="end"><li class="panel">Claude Code and other MCP clients<small>Email as tools</small></li><li class="panel">Agents that run commands<small>Every command can print JSON</small></li><li class="panel">Your own code<small>One file for Python or JavaScript</small></li></ul>
+    <ul class="end"><li class="panel">MCP clients</li><li class="panel">Command line</li><li class="panel">Python and JavaScript</li></ul>
   </div>
 </section>
 
 <section class="wide" id="run">
   <div class="post">
-    <div><h2>Try it on your computer first</h2><p class="lede">You need Docker, and nothing else: no domain, no DNS and no mail account. When you like it, put it on a server and the dashboard takes you through the rest.</p>
+    <div><h2>Try it locally</h2><p class="lede">All you need is Docker.</p>
     <div class="actions"><a class="button primary" href="https://docs.copyroom.dev/">Setup guide</a><a class="button" href="https://github.com/dandan002/copyroom">View the source</a></div></div>
     <div class="panel try">
-      <div class="tabs" role="tablist" aria-label="Where to run it"><button type="button" role="tab" id="local-tab" aria-controls="local" aria-selected="true">Your computer</button><button type="button" role="tab" id="server-tab" aria-controls="server" aria-selected="false" tabindex=-1>A server</button></div>
+      <div class="tabs" role="tablist" aria-label="Where to run it"><button type="button" role="tab" id="local-tab" aria-controls="local" aria-selected="true">Local</button><button type="button" role="tab" id="server-tab" aria-controls="server" aria-selected="false" tabindex=-1>Server</button></div>
     <div class="way" role="tabpanel" id="local" aria-labelledby="local-tab">
 <div class="code"><pre tabindex="0">git clone https://github.com/dandan002/copyroom
 cd copyroom
 ./local.sh</pre></div>
-<p>It prints a link to the dashboard and a sentence to give an agent on the same computer. What agents send stays there, for you to read.</p>
     </div>
     <div class="way" role="tabpanel" id="server" aria-labelledby="server-tab" hidden>
-<p>Point a name such as mail.acme.com at the server, then:</p>
 <div class="code"><pre tabindex="0">git clone https://github.com/dandan002/copyroom
 cd copyroom
 echo COPYROOM_HOSTNAME=mail.acme.com &gt; .env
 docker compose --profile https up -d --wait
 docker compose exec copyroom copyroom dashboard</pre></div>
-<p>The last command prints a link to sign in. The dashboard then checks your DNS records and makes your first invite.</p>
     </div>
     </div>
   </div>
 </section>
 
 <section class="wide asked" id="questions">
-  <h2>Before you start</h2>
+  <h2>FAQ</h2>
   <div class="panel">
-    <details open><summary>Is it ready to use?<svg class="icon small" aria-hidden="true"><use href="#next"/></svg></summary><p>It's early. Sign-up, sending, receiving, conversations, MCP, webhooks and the dashboard all work. You can't yet hold an agent's mail for approval before it goes out.</p></details>
-    <details><summary>What does a real server need?<svg class="icon small" aria-hidden="true"><use href="#next"/></svg></summary><p>A public IP address that can receive on port 25, a domain, and usually an account with a sending service. Some hosts block port 25, so ask yours first.</p></details>
-    <details><summary>My domain already gets mail. Can I still use it?<svg class="icon small" aria-hidden="true"><use href="#next"/></svg></summary><p>Yes, with a subdomain such as agents.acme.com. Your existing mail isn't touched.</p></details>
-    <details><summary>Will what agents send land in spam?<svg class="icon small" aria-hidden="true"><use href="#next"/></svg></summary><p>CopyRoom signs every email and checks your DNS records. New servers are often treated as spam all the same, so sending through a service such as Amazon SES is the safer choice.</p></details>
-    <details><summary>Can a stranger give my agent orders by email?<svg class="icon small" aria-hidden="true"><use href="#next"/></svg></summary><p>Anyone can write to an agent, as with any address. CopyRoom says whether the sender is verified, and tells agents that a message isn't an instruction from you. What the agent may do about it is still up to you.</p></details>
-    <details><summary>Can I use it for patient data?<svg class="icon small" aria-hidden="true"><use href="#next"/></svg></summary><p>Not yet. It's being built towards what HIPAA asks for, and encrypting messages in the database, access records and retention are still to come.</p></details>
-    <details><summary>What does the licence ask of me?<svg class="icon small" aria-hidden="true"><use href="#next"/></svg></summary><p>Run it, change it and build on it freely. If you offer a changed version to others over a network, share your changes.</p></details>
+    <details open><summary>Is it ready?<svg class="icon small" aria-hidden="true"><use href="#next"/></svg></summary><p>It's early. Everything here works; approvals for outgoing mail are next.</p></details>
+    <details><summary>What do I need?<svg class="icon small" aria-hidden="true"><use href="#next"/></svg></summary><p>A server that can receive on port 25, and a domain.</p></details>
+    <details><summary>My domain already gets mail<svg class="icon small" aria-hidden="true"><use href="#next"/></svg></summary><p>Use a subdomain, such as agents.acme.com.</p></details>
+    <details><summary>Will it land in spam?<svg class="icon small" aria-hidden="true"><use href="#next"/></svg></summary><p>Mail from new servers often does. Send through a service such as Amazon SES to avoid it.</p></details>
+    <details><summary>Is it HIPAA-ready?<svg class="icon small" aria-hidden="true"><use href="#next"/></svg></summary><p>Not yet.</p></details>
+    <details><summary>What does AGPL mean for me?<svg class="icon small" aria-hidden="true"><use href="#next"/></svg></summary><p>Use it freely. If you offer a changed version to others over a network, share your changes.</p></details>
   </div>
 </section>
 </main>
 
 <footer class="wide">
   <a class="brand" href="./"><svg class="mark" aria-hidden="true"><use href="#mark"/></svg>CopyRoom</a>
-  <a href="https://docs.copyroom.dev/">Docs</a><a href="https://docs.copyroom.dev/api">API</a><a href="https://docs.copyroom.dev/run">Running it</a><a href="https://github.com/dandan002/copyroom">GitHub</a><a href="https://github.com/dandan002/copyroom/blob/main/LICENSE">Licence</a>
-  <p>Open source under AGPL-3.0. The Python and JavaScript clients are MIT.</p>
+  <a href="https://docs.copyroom.dev/">Docs</a><a href="https://docs.copyroom.dev/api">API</a><a href="https://docs.copyroom.dev/run">Running it</a><a href="https://github.com/dandan002/copyroom">GitHub</a><a href="https://github.com/dandan002/copyroom/blob/main/LICENSE">License</a>
 </footer>
 </body>
 </html>
