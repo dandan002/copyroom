@@ -150,7 +150,14 @@ func NewDKIMKey() (private []byte, public string, err error) {
 	return private, base64.StdEncoding.EncodeToString(pub), nil
 }
 
-// Sign adds a DKIM signature. Date and Message-ID are left out of it: SES replaces both, which would break it.
+// signed are the headers a signature covers. Each is named once more than it's there, so that adding another, such as a
+// second From, breaks the signature. Date and Message-ID are left out: SES replaces both, which would break it too.
+var signed = func() []string {
+	once := []string{"From", "To", "Cc", "Subject", "Reply-To", "In-Reply-To", "References", "MIME-Version", "Content-Type"}
+	return append(once, once...)
+}()
+
+// Sign adds a DKIM signature.
 func Sign(raw, private []byte, domain, selector string) ([]byte, error) {
 	key, err := x509.ParsePKCS8PrivateKey(private)
 	if err != nil {
@@ -165,7 +172,7 @@ func Sign(raw, private []byte, domain, selector string) ([]byte, error) {
 		Domain: domain, Selector: selector, Signer: signer,
 		HeaderCanonicalization: dkim.CanonicalizationRelaxed,
 		BodyCanonicalization:   dkim.CanonicalizationRelaxed,
-		HeaderKeys:             []string{"From", "To", "Cc", "Subject", "In-Reply-To", "References", "MIME-Version", "Content-Type"},
+		HeaderKeys:             signed,
 	})
 	return out.Bytes(), err
 }

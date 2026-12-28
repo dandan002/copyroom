@@ -13,6 +13,7 @@ import (
 	"github.com/emersion/go-msgauth/dmarc"
 	"golang.org/x/net/publicsuffix"
 
+	"github.com/dandan002/mailsend/internal/message"
 	"github.com/dandan002/mailsend/internal/store"
 )
 
@@ -40,11 +41,11 @@ type verdict struct {
 }
 
 // authenticate checks whether mail really comes from the domain in its From header.
-func authenticate(ctx context.Context, r spf.DNSResolver, raw []byte, ip net.IP, helo, mailFrom, fromAddr string) verdict {
+func authenticate(ctx context.Context, r spf.DNSResolver, raw []byte, ip net.IP, helo, mailFrom string, p message.Parsed) verdict {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	txt := func(name string) ([]string, error) { return r.LookupTXT(ctx, name) }
-	from := domainOf(fromAddr)
+	from := domainOf(p.From.Address)
 	var v verdict
 	temp := false
 
@@ -82,9 +83,12 @@ func authenticate(ctx context.Context, r spf.DNSResolver, raw []byte, ip net.IP,
 	strictDKIM := policy != nil && policy.DKIMAlignment == dmarc.AlignmentStrict
 	pass := v.SPF == string(spf.Pass) && aligned(spfDomain, from, strictSPF)
 	for _, d := range signers {
-		pass = pass || aligned(d, from, strictDKIM)
+		// A signature is for the From header. Without one that can be read, From is what the sending server said, which
+		// nobody signed.
+		pass = pass || p.FromCount == 1 && aligned(d, from, strictDKIM)
 	}
-	v.SenderVerified = pass
+	// What's shown may not be what was signed.
+	v.SenderVerified = pass && !p.Repeated
 	switch {
 	case policy == nil:
 		v.DMARC = "none"

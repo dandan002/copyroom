@@ -18,6 +18,9 @@ import (
 
 const (
 	maxParts = 500
+	// Every level of parts within parts is read again by all those around it, so an email of nothing but levels would take
+	// hours. Real mail has a handful.
+	maxDepth = 20
 	// Bodies past this are cut in the parsed text; the raw source keeps everything.
 	maxBody = 1 << 20
 )
@@ -37,11 +40,15 @@ type Attachment struct {
 
 // Parsed is an email with everything an agent needs pulled out of it.
 type Parsed struct {
-	MessageID   string
-	InReplyTo   []string
-	References  []string
-	From        Address
-	FromCount   int
+	MessageID  string
+	InReplyTo  []string
+	References []string
+	From       Address
+	// FromCount is how many addresses the From headers have. With none, From is only the return path.
+	FromCount int
+	// Repeated is whether a header there should be one of is there twice. A signature vouches for the last of them, and
+	// the first is what's shown.
+	Repeated    bool
 	ReplyTo     []string
 	To, Cc      []string
 	Subject     string
@@ -72,6 +79,12 @@ func Parse(raw []byte, envelopeFrom string) Parsed {
 	p.References = ids(h.Get("References"))
 	from := addressList(h, "From")
 	p.FromCount = len(from)
+	if n := h.FieldsByKey("From").Len(); n > 1 {
+		p.FromCount = max(p.FromCount, n)
+	}
+	for _, key := range single {
+		p.Repeated = p.Repeated || h.FieldsByKey(key).Len() > 1
+	}
 	if len(from) > 0 {
 		p.From = from[0]
 	} else {
@@ -85,7 +98,7 @@ func Parse(raw []byte, envelopeFrom string) Parsed {
 
 	// Hashed before the walk, which reads the body.
 	p.Dedupe = dedupe(h.Get("Message-Id"), h.Get("From"), h.Get("Date"), h.Get("Subject"), string(bodyOf(raw)))
-	walk(&p, gomail.NewReader(ent))
+	walk(&p, ent)
 
 	if strings.TrimSpace(p.Text) == "" && p.HTML != "" {
 		p.Text = HTMLToText(p.HTML)
@@ -98,47 +111,74 @@ func Parse(raw []byte, envelopeFrom string) Parsed {
 	return p
 }
 
-func walk(p *Parsed, r *gomail.Reader) {
-	for range maxParts {
-		part, err := r.NextPart()
-		if part == nil || (err != nil && !tolerable(err)) {
+// single are the headers an email has at most one of, From aside, and those that say how to read its body.
+var single = []string{"Subject", "Reply-To", "To", "Cc", "Date", "Sender", "Message-Id", "In-Reply-To", "References", "Mime-Version", "Content-Type", "Content-Transfer-Encoding"}
+
+// walk reads an email's parts in order, leaving out those too deep to be real.
+func walk(p *Parsed, root *gomessage.Entity) {
+	mr := root.MultipartReader()
+	if mr == nil {
+		addPart(p, root)
+		return
+	}
+	open := []gomessage.MultipartReader{mr}
+	for parts, groups := 0, 0; parts < maxParts && groups < maxParts && len(open) > 0; {
+		part, err := open[len(open)-1].NextPart()
+		if err == io.EOF {
+			open = open[:len(open)-1]
+			continue
+		}
+		if part == nil || (err != nil && !gomessage.IsUnknownCharset(err)) {
 			return
 		}
-		switch h := part.Header.(type) {
-		case *gomail.InlineHeader:
-			ct, params, _ := h.ContentType()
-			// An unreadable tail is dropped, not the part.
-			data, _ := io.ReadAll(part.Body)
-			switch {
-			case ct == "text/plain" || ct == "":
-				if p.Text != "" {
-					p.Text += "\n"
-				}
-				p.Text = truncate(p.Text + clean(string(data)))
-			case ct == "text/html":
-				p.HTML = truncate(p.HTML + clean(string(data)))
-			default:
-				name := params["name"]
-				if _, disp, _ := h.ContentDisposition(); disp["filename"] != "" {
-					name = disp["filename"]
-				}
-				p.Attachments = append(p.Attachments, Attachment{
-					Filename: filename(name, len(p.Attachments)), ContentType: clean(ct),
-					ContentID: contentID(h.Get("Content-Id")), Inline: true, Data: data,
-				})
-			}
-		case *gomail.AttachmentHeader:
-			ct, _, _ := h.ContentType()
-			name, _ := h.Filename()
-			data, _ := io.ReadAll(part.Body)
-			if ct == "" {
-				ct = "application/octet-stream"
-			}
-			p.Attachments = append(p.Attachments, Attachment{
-				Filename: filename(name, len(p.Attachments)), ContentType: clean(ct),
-				ContentID: contentID(h.Get("Content-Id")), Data: data,
-			})
+		mr := part.MultipartReader()
+		if mr == nil {
+			parts++
+			addPart(p, part)
+			continue
 		}
+		groups++
+		if len(open) < maxDepth {
+			open = append(open, mr)
+		}
+	}
+}
+
+// addPart adds a part that has no others in it: to the text, or as an attachment.
+func addPart(p *Parsed, part *gomessage.Entity) {
+	ct, params, _ := part.Header.ContentType()
+	disp, _, _ := part.Header.ContentDisposition()
+	// An unreadable tail is dropped, not the part.
+	data, _ := io.ReadAll(part.Body)
+	if disp != "inline" && (disp == "attachment" || !strings.HasPrefix(ct, "text/")) {
+		h := gomail.AttachmentHeader{Header: part.Header}
+		name, _ := h.Filename()
+		if ct == "" {
+			ct = "application/octet-stream"
+		}
+		p.Attachments = append(p.Attachments, Attachment{
+			Filename: filename(name, len(p.Attachments)), ContentType: clean(ct),
+			ContentID: contentID(h.Get("Content-Id")), Data: data,
+		})
+		return
+	}
+	switch {
+	case ct == "text/plain" || ct == "":
+		if p.Text != "" {
+			p.Text += "\n"
+		}
+		p.Text = truncate(p.Text + clean(string(data)))
+	case ct == "text/html":
+		p.HTML = truncate(p.HTML + clean(string(data)))
+	default:
+		name := params["name"]
+		if _, disp, _ := part.Header.ContentDisposition(); disp["filename"] != "" {
+			name = disp["filename"]
+		}
+		p.Attachments = append(p.Attachments, Attachment{
+			Filename: filename(name, len(p.Attachments)), ContentType: clean(ct),
+			ContentID: contentID(part.Header.Get("Content-Id")), Inline: true, Data: data,
+		})
 	}
 }
 
