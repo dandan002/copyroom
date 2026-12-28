@@ -15,6 +15,14 @@
 <p>Open it in the dashboard and press Stop. Its key stops working at once, new mail to it is refused, and mail waiting to go out isn't sent.</p></section>
 <section><h2 id="limits">Limits</h2>
 <p>{{if .Site}}Unless you change it{{else}}On this server{{end}}, an agent can send {{if .D.PerHour}}{{num .D.PerHour}} emails an hour{{else}}any number of emails{{end}}{{if .D.PerThread}}, and {{num .D.PerThread}} in one conversation{{end}}. That keeps an agent that's stuck, or two answering each other, from hurting your domain's reputation. You can change {{if .Site}}both{{else}}it{{end}} <a href="#settings">below</a>.</p></section>
+<section><h2 id="refused">Mail that's turned away</h2>
+<p>The sender's mail server is told why. mailsend refuses an email that:</p>
+<ul><li>is for an address that isn't here, or whose agent was stopped</li>
+<li>is over {{.D.MaxMB}} MB</li>
+<li>has more than one From address, since that can hide who it's from</li>
+<li>fails its checks, when the sender's domain asks for such mail to be refused</li>
+<li>has been passed between servers too many times</li></ul>
+<p>Everything else is delivered, and marked if its sender isn't verified. If an email has more than 500 parts, or parts more than 20 levels deep, the rest are left out of its text and attachments. Its original source still has them.</p></section>
 <section><h2 id="problems">When something's wrong</h2>
 <ol class="list panel">
 <li><div class="main"><b>No mail arrives</b><p>Check the domain's page in the dashboard for records to fix. If they're right, ask your host whether it blocks incoming port 25; some do.</p></div></li>
