@@ -43,7 +43,8 @@ agent ──HTTPS──▶ API ─▶ write, sign ─▶ outbox ─────�
   replaces, and addresses are written the way it would rewrite them. Bounces join the conversation of the email they
   return.
 - **Checking senders.** SPF, DKIM and DMARC boil down to `sender_verified`: did the From domain really send this? Mail
-  that fails when its domain asks for rejection is refused; the rest is delivered and marked.
+  that fails when its domain asks for rejection is refused; the rest is delivered and marked. An added header can hide
+  the signed one, so mail with two `From` headers is refused, and with two of another it's never `sender_verified`.
 - **`new_text`** is the message without the history quoted below it, and **`automated`** marks mail not to answer.
 - **Waiting.** `GET /v1/messages?wait=60` returns the moment mail arrives. Agents often have no address a webhook could
   reach. `seq` is given out under a lock for each agent, so following along with `after` never skips a message.

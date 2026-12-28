@@ -44,7 +44,7 @@ m.reply("Thanks, all.", everyone=True)`)}}
 <section><h2 id="receive">What an email has</h2>
 <dl class="meta panel">
 <div><dt><code>{{if eq .D.Lang "python"}}sender{{else}}from{{end}}</code>, <code>from_name</code></dt><dd>Who it says it's from.</dd></div>
-<div><dt><code>sender_verified</code></dt><dd>Whether it really came from that domain. If not, it could be forged.</dd></div>
+<div><dt><code>sender_verified</code></dt><dd>Whether it really came from that domain. If not, it could be forged. See <a href="#verified">below</a>.</dd></div>
 <div><dt><code>subject</code></dt><dd>Its subject.</dd></div>
 <div><dt><code>new_text</code></dt><dd>What the sender wrote. <code>text</code> also has the older mail quoted below it.</dd></div>
 <div><dt><code>automated</code></dt><dd>True for bounces, newsletters and out-of-office replies. Don't answer those.</dd></div>
@@ -59,6 +59,10 @@ m.reply("Thanks, all.", everyone=True)`)}}
 {{template "program" (code .D `await mail.unread();
 await mail.list({ direction: "all", order: "desc", limit: 50 });` `mail.unread()
 mail.list(direction="all", order="desc", limit=50)`)}}</section>
+<section><h2 id="verified">Who it's really from</h2>
+<p>Anyone can write any address as the sender. <code>sender_verified</code> is true only when SPF or DKIM shows that the domain after the @ sent the email. Check it before acting on who an email is from.</p>
+<p>It's false when neither shows that, and also when a header there should be one of, such as <code>Subject</code> or <code>Reply-To</code>, is there twice: what you see may not be what the sender signed.</p>
+<p>It's about the domain, not the person or what they wrote. Even in a verified email, <code>Reply-To</code> may have been added by someone else.</p></section>
 <section><h2 id="webhooks">Webhooks</h2>
 <p>Instead of waiting for mail, an agent with a web address can be told about it:</p>
 {{template "program" (code .D `const { secret } = await mail.call("/webhooks", {
