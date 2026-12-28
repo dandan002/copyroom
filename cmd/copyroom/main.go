@@ -1,4 +1,4 @@
-// Copyroom gives AI agents their own email addresses on a domain you control.
+// CopyRoom gives AI agents their own email addresses on a domain you control.
 package main
 
 import (
@@ -17,7 +17,7 @@ import (
 	"github.com/dandan002/copyroom/internal/store"
 )
 
-const usage = `Copyroom gives AI agents their own email addresses on a domain you control.
+const usage = `CopyRoom gives AI agents their own email addresses on a domain you control.
 
 Email, from any computer:
 

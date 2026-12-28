@@ -588,7 +588,7 @@ func (d *Dashboard) sendTest(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	m, err := d.api.Send(r.Context(), ag, r.PostFormValue("to"), "A test from Copyroom", "Sending works from "+ag.Address+".\n\nReply to test receiving.")
+	m, err := d.api.Send(r.Context(), ag, r.PostFormValue("to"), "A test from CopyRoom", "Sending works from "+ag.Address+".\n\nReply to test receiving.")
 	if err != nil {
 		msg, known := explained(err)
 		if !known {

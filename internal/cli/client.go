@@ -58,7 +58,7 @@ func (c *client) call(ctx context.Context, method, path string, body, out any, i
 		return err
 	}
 	if err := json.Unmarshal(b, out); err != nil {
-		return fmt.Errorf("%s doesn't answer like a Copyroom server", c.server)
+		return fmt.Errorf("%s doesn't answer like a CopyRoom server", c.server)
 	}
 	return nil
 }
@@ -125,7 +125,7 @@ func (c *client) once(ctx context.Context, method, path string, body []byte, ide
 	if json.Unmarshal(b, &said) == nil && said.Error.Message != "" {
 		return nil, refusal{res.StatusCode, said.Error.Code, said.Error.Message}
 	}
-	return nil, refusal{status: res.StatusCode, message: fmt.Sprintf("%s answered %s, which isn't what a Copyroom server says", c.server, res.Status)}
+	return nil, refusal{status: res.StatusCode, message: fmt.Sprintf("%s answered %s, which isn't what a CopyRoom server says", c.server, res.Status)}
 }
 
 // email is a message, along with the JSON it came as.
@@ -149,7 +149,7 @@ func (c *client) list(ctx context.Context, q url.Values, wait time.Duration) ([]
 	}
 	var out struct{ Messages []email }
 	if err := json.Unmarshal(b, &out); err != nil {
-		return nil, fmt.Errorf("%s doesn't answer like a Copyroom server", c.server)
+		return nil, fmt.Errorf("%s doesn't answer like a CopyRoom server", c.server)
 	}
 	return out.Messages, nil
 }

@@ -20,12 +20,12 @@
 <section><h2 id="code">From your own code</h2>
 {{template "langs" .}}
 <p>With <code>{{.D.Client}}</code>, from <a href="/docs/api">API</a>:</p>
-{{template "program" (code .D `import { Copyroom } from "./copyroom.mjs";
+{{template "program" (code .D `import { CopyRoom } from "./copyroom.mjs";
 
-const mail = await Copyroom.signUp("billing", "msj_...");
-console.log(await mail.address, mail.key);` `from copyroom import Copyroom
+const mail = await CopyRoom.signUp("billing", "msj_...");
+console.log(await mail.address, mail.key);` `from copyroom import CopyRoom
 
-mail = Copyroom.sign_up("billing", "msj_...")
+mail = CopyRoom.sign_up("billing", "msj_...")
 print(mail.address, mail.key)`)}}
 <p>The key starts with <code>ms_</code> and is given once, so save it. See <a href="/docs/api">API</a> for the rest.</p></section>
 <section><h2 id="careful">What agents should know</h2>

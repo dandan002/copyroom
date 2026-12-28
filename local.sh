@@ -1,5 +1,5 @@
 #!/bin/sh
-# Runs Copyroom on this machine only, with nothing to sign up for. See "Try it on your machine" in the README.
+# Runs CopyRoom on this machine only, with nothing to sign up for. See "Try it on your machine" in the README.
 set -eu
 cd "$(dirname "$0")"
 
@@ -19,7 +19,7 @@ start)
 	token=$(copyroom token create "$COPYROOM_LOCAL_DOMAIN" --label local --expires 24h | head -n 1)
 	cat <<END
 
-Copyroom is running. Open its dashboard with this link, which works once:
+CopyRoom is running. Open its dashboard with this link, which works once:
 
   $link
 

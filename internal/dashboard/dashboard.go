@@ -1,5 +1,5 @@
 // Package dashboard is the web pages for whoever runs the server: setting it up, and seeing what goes in and out. The
-// pages are plain HTML made here, so there's nothing to build or run beside Copyroom.
+// pages are plain HTML made here, so there's nothing to build or run beside CopyRoom.
 package dashboard
 
 import (

@@ -1,4 +1,4 @@
-// Package cli is email from a terminal: signing up for an address on a Copyroom server anywhere, then reading, waiting
+// Package cli is email from a terminal: signing up for an address on a CopyRoom server anywhere, then reading, waiting
 // for and sending mail. It uses the same API as any agent.
 package cli
 

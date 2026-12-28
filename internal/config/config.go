@@ -1,4 +1,4 @@
-// Package config reads Copyroom's settings from the environment.
+// Package config reads CopyRoom's settings from the environment.
 package config
 
 import (
@@ -29,7 +29,7 @@ type Config struct {
 	// SendsPerHour and SendsPerThreadHour stop a runaway agent, or two auto-repliers answering each other. 0 is no limit.
 	SendsPerHour       int
 	SendsPerThreadHour int
-	// AllowPrivateWebhooks lets webhooks use http and addresses on private networks, for apps running beside Copyroom.
+	// AllowPrivateWebhooks lets webhooks use http and addresses on private networks, for apps running beside CopyRoom.
 	AllowPrivateWebhooks bool
 	// Dashboard is whether to serve the web pages for whoever runs the server.
 	Dashboard bool

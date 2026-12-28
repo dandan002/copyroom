@@ -1,6 +1,6 @@
 {{define "page"}}{{$d := .D}}
 {{if not $d.Finished}}
-<div class="top"><h1>Set up Copyroom</h1></div>
+<div class="top"><h1>Set up CopyRoom</h1></div>
 <ol class="list panel steps"{{if not $d.Problem}} data-live="steps"{{end}}>
 {{range $i, $s := $d.Steps}}<li class="{{if .Done}}done{{else if .Now}}now{{end}}">
   <span class="n" aria-hidden="true">{{if .Done}}{{template "icon" "tick"}}{{else}}{{.Number}}{{end}}</span>

@@ -2,7 +2,7 @@
 import os
 import sys
 
-from copyroom import Copyroom, CopyroomError
+from copyroom import CopyRoom, CopyRoomError
 
 mode, token, me, folder = sys.argv[1:5]
 
@@ -15,18 +15,18 @@ def fails(fn):
     try:
         fn()
         say("nothing went wrong")
-    except CopyroomError as e:
+    except CopyRoomError as e:
         say(e.code, e.status)
 
 
 if mode == "signup":
-    mail = Copyroom.sign_up(me, token, display_name="Cléa")
+    mail = CopyRoom.sign_up(me, token, display_name="Cléa")
     say(mail.address)
     say(mail.key)
-    fails(lambda: Copyroom.sign_up(me, token))
-    fails(lambda: Copyroom(key="ms_wrong").address)
+    fails(lambda: CopyRoom.sign_up(me, token))
+    fails(lambda: CopyRoom(key="ms_wrong").address)
 elif mode == "loop":
-    mail, broken = Copyroom(), False
+    mail, broken = CopyRoom(), False
     while True:
         try:
             for m in mail.inbox():
@@ -45,7 +45,7 @@ elif mode == "loop":
             say("failed")
     say("unread:", ", ".join(m.subject for m in mail.unread()))
 elif mode == "send":
-    mail = Copyroom()
+    mail = CopyRoom()
     path = os.path.join(folder, "résumé.eml")
     with open(path, "wb") as f:
         f.write(b"From: x\r\n\r\nx")
@@ -55,13 +55,13 @@ elif mode == "send":
     fails(lambda: mail.send("ana", "x", "x"))
     fails(lambda: mail.get("nope"))
 elif mode == "files":
-    m = Copyroom().unread()[0]
+    m = CopyRoom().unread()[0]
     for a in m.attachments:
         say(a.size == len(a.read()), os.path.relpath(a.save(folder), folder))
     say(len(m.thread()), m.error, m.html == "")
 elif mode == "away":
-    for m in Copyroom().inbox():
+    for m in CopyRoom().inbox():
         say(m.subject)
         break
 elif mode == "nowhere":
-    fails(lambda: Copyroom(server="http://127.0.0.1:1").address)
+    fails(lambda: CopyRoom(server="http://127.0.0.1:1").address)

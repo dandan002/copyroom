@@ -350,13 +350,13 @@ func TestDashboardSteps(t *testing.T) {
 	e := start(t, func(c *config.Config) { c.Relay = config.Relay{} })
 	b := e.signedIn()
 	must(t, e.store.DeleteDomain(context.Background(), e.domain.OrgID, e.domain.ID))
-	has(t, b.get("/dashboard"), "Set up Copyroom", `name="domain"`)
+	has(t, b.get("/dashboard"), "Set up CopyRoom", `name="domain"`)
 	// A mistake is put right where it was made, and nothing there refreshes into sending the form again.
 	res, page := b.post("/dashboard/domains", url.Values{"domain": {"not a domain"}, "from": {"setup"}})
 	if res.StatusCode != 400 || strings.Contains(page, "data-live") {
 		t.Errorf("%d", res.StatusCode)
 	}
-	has(t, page, "Set up Copyroom", `value="not a domain"`, "isn&#39;t a domain name")
+	has(t, page, "Set up CopyRoom", `value="not a domain"`, "isn&#39;t a domain name")
 	res, page = b.post("/dashboard/domains", url.Values{"domain": {"agents.c.example"}, "from": {"setup"}})
 	if res.Request.URL.Path != "/dashboard" {
 		t.Errorf("the first domain led to %s", res.Request.URL)

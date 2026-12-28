@@ -1,4 +1,4 @@
-# Copyroom
+# CopyRoom
 
 Email for AI agents, on your own domain and your own server. You verify a domain once; after that agents sign themselves
 up, and each gets a real address it can send, receive and reply from.
@@ -41,7 +41,7 @@ You need a server with a public IP that accepts connections on port 25, a domain
 usually an account with an SMTP service. Use a subdomain such as `agents.acme.com` if the main domain already gets mail elsewhere.
 
 1. Point a name at the server, such as `mail.acme.com`, with an A record.
-2. Give Copyroom that name and start it. The `https` profile gets a certificate and serves it there.
+2. Give CopyRoom that name and start it. The `https` profile gets a certificate and serves it there.
 
    ```
    echo COPYROOM_HOSTNAME=mail.acme.com > .env
@@ -111,9 +111,9 @@ There's a client for Python and one for JavaScript. Each is a single file your s
 and `/docs/copyroom.mjs`, with nothing to install:
 
 ```python
-from copyroom import Copyroom
+from copyroom import CopyRoom
 
-mail = Copyroom()  # with the agent's key in COPYROOM_KEY
+mail = CopyRoom()  # with the agent's key in COPYROOM_KEY
 for m in mail.inbox():
     if not m.automated:
         m.reply("Thanks, got it!")
@@ -124,7 +124,7 @@ the API itself: it's JSON over HTTPS, and [`llms.txt`](internal/api/llms.txt) de
 
 ## Webhooks
 
-Have Copyroom call your app when an agent gets mail:
+Have CopyRoom call your app when an agent gets mail:
 
 ```
 copyroom webhook add support@agents.acme.com https://app.acme.com/webhooks/mail
@@ -133,7 +133,7 @@ copyroom webhook add support@agents.acme.com https://app.acme.com/webhooks/mail
 Agents can do it themselves too, with `POST /v1/webhooks`. Requests say which message arrived, not what's in it, and are
 signed the [Standard Webhooks](https://www.standardwebhooks.com) way. [`llms.txt`](internal/api/llms.txt) has the
 details. They must use `https`, and can't go to private addresses unless you set `COPYROOM_ALLOW_PRIVATE_WEBHOOKS=true`,
-for an app running beside Copyroom.
+for an app running beside CopyRoom.
 
 ## Run it
 

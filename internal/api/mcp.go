@@ -155,7 +155,7 @@ func (a *API) mcpServer(signedIn bool) *mcp.Server {
 	if !signedIn {
 		about += mcpSignUp
 	}
-	s := mcp.NewServer(&mcp.Implementation{Name: "copyroom", Title: "Copyroom", Version: "0.1.0"}, &mcp.ServerOptions{Instructions: about, Capabilities: &mcp.ServerCapabilities{}})
+	s := mcp.NewServer(&mcp.Implementation{Name: "copyroom", Title: "CopyRoom", Version: "0.1.0"}, &mcp.ServerOptions{Instructions: about, Capabilities: &mcp.ServerCapabilities{}})
 	yes, no := true, false
 	reads := &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: &no}
 	sends := &mcp.ToolAnnotations{DestructiveHint: &no, OpenWorldHint: &yes}

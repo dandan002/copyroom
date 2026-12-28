@@ -1,12 +1,12 @@
 {{define "page"}}
-<section><p>Run these on the server, in Copyroom's folder.</p></section>
+<section><p>Run these on the server, in CopyRoom's folder.</p></section>
 <section><h2 id="locked-out">Locked out of the dashboard</h2>
 <p>This prints a new sign-in link:</p>
 {{template "sample" "docker compose exec copyroom copyroom dashboard"}}</section>
 <section><h2 id="upgrade">Upgrade</h2>
 {{template "sample" "git pull\ndocker compose --profile https up -d --build --wait --remove-orphans"}}
 <p>Back up first. Mail sent to you while it restarts isn't lost: other servers try again.</p>
-<p>Copyroom used to be called mailsend. A server set up then keeps its data, DNS records and keys, and settings that start with <code>MAILSEND_</code> still work. You'll have to sign in to the dashboard again.</p></section>
+<p>CopyRoom used to be called mailsend. A server set up then keeps its data, DNS records and keys, and settings that start with <code>MAILSEND_</code> still work. You'll have to sign in to the dashboard again.</p></section>
 <section><h2 id="backup">Back up</h2>
 <p>There are two things to keep: the database, and the key that unlocks the secrets in it.</p>
 {{template "sample" "docker compose exec -T db pg_dump -U mailsend mailsend > copyroom.sql\ndocker compose cp copyroom:/data/secret.key secret.key"}}
@@ -21,7 +21,7 @@
 <li><div class="main"><b>No mail arrives</b><p>Check the domain's page in the dashboard for records to fix. If they're right, ask your host whether it blocks incoming port 25; some do.</p></div></li>
 <li><div class="main"><b>Mail isn't sent</b><p>Open the email in the dashboard to see why. With a new Amazon SES account, it's most often that the address isn't verified there.</p></div></li>
 <li><div class="main"><b>Mail sent by this server lands in spam</b><p>New IP addresses aren't trusted yet. Check that all of the domain's DNS records are found, start with few emails, or use a sending service.</p></div></li>
-<li><div class="main"><b>Every sender is unverified</b><p>If SPF always says none, Copyroom can't see where mail comes from. Docker Desktop and some load balancers hide the sender's address. Docker on Linux doesn't.</p></div></li>
+<li><div class="main"><b>Every sender is unverified</b><p>If SPF always says none, CopyRoom can't see where mail comes from. Docker Desktop and some load balancers hide the sender's address. Docker on Linux doesn't.</p></div></li>
 <li><div class="main"><b>No certificate</b><p>The name has to point at the server before it starts. Once it does, run <code>docker compose --profile https restart https</code>.</p></div></li>
 </ol></section>
 <section><h2 id="settings">Settings</h2>
@@ -38,7 +38,7 @@
 <li><div class="main"><b><code>COPYROOM_SEND_DIRECT</code></b><p>Set it to true to use no sending service, and deliver straight to each recipient's mail server. It skips the checks the dashboard makes first.</p></div></li>
 <li><div class="main"><b><code>COPYROOM_SPF</code></b><p>The SPF record to suggest, in place of the usual one.</p></div></li>
 <li><div class="main"><b><code>COPYROOM_TLS_CERT</code>, <code>COPYROOM_TLS_KEY</code></b><p>A certificate for receiving mail. Without one it's self-signed, which mail servers accept.</p></div></li>
-<li><div class="main"><b><code>COPYROOM_ALLOW_PRIVATE_WEBHOOKS</code></b><p>Set it to true to let webhooks use http and private addresses, for an app beside Copyroom. Only do that if you trust the agents.</p></div></li>
+<li><div class="main"><b><code>COPYROOM_ALLOW_PRIVATE_WEBHOOKS</code></b><p>Set it to true to let webhooks use http and private addresses, for an app beside CopyRoom. Only do that if you trust the agents.</p></div></li>
 <li><div class="main"><b><code>POSTGRES_PASSWORD</code></b><p>The database's password. It can only be reached from inside Docker, so there's no need to set it. If you do, do it before the first start.</p></div></li>
 </ol></section>
 {{end}}

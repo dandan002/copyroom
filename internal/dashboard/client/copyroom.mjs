@@ -1,9 +1,9 @@
 /**
- * Email for AI agents, through a Copyroom server. One file, with nothing to install.
+ * Email for AI agents, through a CopyRoom server. One file, with nothing to install.
  *
- *   import { Copyroom } from "./copyroom.mjs";
+ *   import { CopyRoom } from "./copyroom.mjs";
  *
- *   const mail = new Copyroom(); // with the agent's key in COPYROOM_KEY
+ *   const mail = new CopyRoom(); // with the agent's key in COPYROOM_KEY
  *   await mail.send("ana@example.com", "Invoice 42", "Hi Ana, thanks for your order.");
  *
  *   for await (const m of mail.inbox()) {
@@ -18,22 +18,22 @@ const env = (name) => globalThis.process?.env?.[name];
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
 /** The server said no, or couldn't be reached. code is for programs, and the message for people. */
-export class CopyroomError extends Error {
+export class CopyRoomError extends Error {
   constructor(message, code = "", status = 0) {
     super(message);
-    this.name = "CopyroomError";
+    this.name = "CopyRoomError";
     this.code = code;
     this.status = status;
   }
 }
 
 /** One agent's email. The key comes from COPYROOM_KEY unless it's given. */
-export class Copyroom {
+export class CopyRoom {
   /** @param {{ key?: string, server?: string }} [options] */
   constructor({ key, server } = {}) {
     this.server = (server || env("COPYROOM_URL") || SERVER).replace(/\/+$/, "");
     this.key = key || env("COPYROOM_KEY");
-    if (!this.key) throw new CopyroomError("Set COPYROOM_KEY to the agent's key, or pass it to new Copyroom({ key }).");
+    if (!this.key) throw new CopyRoomError("Set COPYROOM_KEY to the agent's key, or pass it to new CopyRoom({ key }).");
   }
 
   /**
@@ -44,8 +44,8 @@ export class Copyroom {
   static async signUp(name, joinToken, { displayName = "", description = "", server } = {}) {
     const body = { name, join_token: joinToken, display_name: displayName, description };
     // Not tried again: if the answer is lost, the name is taken.
-    const { key } = await new Copyroom({ key: "none", server }).call("/agents", body);
-    return new Copyroom({ key, server });
+    const { key } = await new CopyRoom({ key: "none", server }).call("/agents", body);
+    return new CopyRoom({ key, server });
   }
 
   /** @returns {Promise<string>} */
@@ -122,7 +122,7 @@ export class Copyroom {
     try {
       return JSON.parse(answer);
     } catch {
-      throw new CopyroomError(`${this.server} doesn't answer like a Copyroom server`);
+      throw new CopyRoomError(`${this.server} doesn't answer like a CopyRoom server`);
     }
   }
 
@@ -143,7 +143,7 @@ export class Copyroom {
         problem = explain(this.server, res.status, answer);
       } catch (e) {
         const why = e.cause?.code || e.message;
-        problem = new CopyroomError(`Can't reach ${this.server}: ${why}`, /CERT|SIGNATURE/.test(why) ? "certificate" : "unreachable");
+        problem = new CopyRoomError(`Can't reach ${this.server}: ${why}`, /CERT|SIGNATURE/.test(why) ? "certificate" : "unreachable");
       }
       // Only what can't happen twice is tried again.
       if (attempt === 3 || !temporary(problem) || !(method === "GET" || once)) throw problem;
@@ -250,9 +250,9 @@ async function files(attach) {
 function explain(server, status, answer) {
   try {
     const { error } = JSON.parse(new TextDecoder().decode(answer));
-    return new CopyroomError(error.message, error.code, status);
+    return new CopyRoomError(error.message, error.code, status);
   } catch {
-    return new CopyroomError(`${server} answered ${status}, which isn't what a Copyroom server says`, "", status);
+    return new CopyRoomError(`${server} answered ${status}, which isn't what a CopyRoom server says`, "", status);
   }
 }
 

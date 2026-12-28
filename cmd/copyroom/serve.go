@@ -83,7 +83,7 @@ func serve(ctx context.Context, cfg config.Config, st *store.Store, box *secret.
 			failed <- fmt.Errorf("smtp: %w", err)
 		}
 	}()
-	log.Info("Copyroom is running", "http", cfg.HTTPAddr, "smtp", cfg.SMTPAddr, "url", cfg.BaseURL)
+	log.Info("CopyRoom is running", "http", cfg.HTTPAddr, "smtp", cfg.SMTPAddr, "url", cfg.BaseURL)
 
 	select {
 	case err = <-failed:
