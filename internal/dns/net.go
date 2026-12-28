@@ -2,7 +2,9 @@ package dns
 
 import (
 	"context"
+	"fmt"
 	"net"
+	"net/netip"
 	"strings"
 	"sync"
 	"time"
@@ -63,6 +65,30 @@ func (n *Net) LookupHost(ctx context.Context, name string) ([]string, error) {
 		}
 	}
 	return n.system.LookupHost(ctx, name)
+}
+
+// LookupAddr is the names an IP address says it has: its reverse DNS.
+func (n *Net) LookupAddr(ctx context.Context, ip string) ([]string, error) {
+	if name := reverse(ip); name != "" {
+		if r := n.direct(ctx, name); r != nil {
+			quick, cancel := context.WithTimeout(ctx, 4*time.Second)
+			defer cancel()
+			if found, err := r.LookupAddr(quick, ip); err == nil && len(found) > 0 {
+				return found, nil
+			}
+		}
+	}
+	return n.system.LookupAddr(ctx, ip)
+}
+
+// reverse is where an IPv4 address's names are kept: 4.3.2.1.in-addr.arpa for 1.2.3.4.
+func reverse(ip string) string {
+	a, err := netip.ParseAddr(ip)
+	if err != nil || !a.Is4() {
+		return ""
+	}
+	b := a.As4()
+	return fmt.Sprintf("%d.%d.%d.%d.in-addr.arpa", b[3], b[2], b[1], b[0])
 }
 
 // dot keeps the machine's search domains out of it.

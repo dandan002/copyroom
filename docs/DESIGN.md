@@ -9,7 +9,7 @@ Two things set it apart from other open-source projects, and win when there's a 
 
 1. **Agents sign themselves up.** An agent goes from a URL and a token to a working address in one request, from
    instructions the server itself serves.
-2. **It can be run to HIPAA's standard.** Mail touches only your server and one relay, which can be under an agreement.
+2. **It can be run to HIPAA's standard.** Mail touches only your server and at most one relay, which can be under an agreement.
 
 ## Decisions
 
@@ -20,7 +20,7 @@ Two things set it apart from other open-source projects, and win when there's a 
 | What agents may do | Anything a person with a mailbox may: write to anyone, receive, reply. No approval by default |
 | Limits | Emails an hour, for each agent and each conversation. They're for accidents, such as two bots answering each other |
 | Receiving | A built-in SMTP server from the start. SES receiving comes later, for hosts that can't open port 25 |
-| Sending | Through a relay, SES or other. New servers sending directly are mostly treated as spam, and many hosts block it |
+| Sending | Through a relay, SES or other, or straight from the server for those who want no other service. The relay is the usual choice: new servers sending directly are often treated as spam, and many hosts block it |
 | Agents' side | An API with one-file clients for Python and JavaScript, the same as MCP tools, and a command line that signs in to a server from anywhere |
 | People's side | A dashboard for setting up and seeing what goes in and out, and a command line for the same setup. Approvals next. A full mail client may come later |
 | Hosted version | Possible later, so every row belongs to an org from the start. Self-hosted servers have one, `default` |
@@ -32,7 +32,7 @@ Two things set it apart from other open-source projects, and win when there's a 
 ```
 the internet ──25──▶ SMTP server ─▶ check sender ─▶ parse, thread ─▶ Postgres ─▶ wakes the waiting agent
                                                                         ▲
-agent ──HTTPS──▶ API ─▶ write, sign ─▶ outbox ──────────────────────────┘─▶ relay ──▶ the internet
+agent ──HTTPS──▶ API ─▶ write, sign ─▶ outbox ──────────────────────────┘─▶ relay, or none ──▶ the internet
 ```
 
 - **An agent is one mailbox and one key.** The key opens nothing else. A domain can also have a catch-all agent, which
@@ -50,6 +50,10 @@ agent ──HTTPS──▶ API ─▶ write, sign ─▶ outbox ─────�
 - **The outbox** tries again for about a day when the relay is unreachable or says "later", for each recipient
   separately. If the server dies in the instant between the relay taking an email and that being recorded, it's sent
   twice rather than not at all.
+- **Without a relay**, each recipient's domain is looked up and delivered to at the same time, so a slow one doesn't hold
+  up the rest. It's encrypted if the other server offers that, and sent anyway if not. Certificates aren't checked, since
+  many mail servers sign their own. Private addresses are refused, as for webhooks, and mail for this server is brought
+  straight to its own SMTP port. The dashboard turns this on only once port 25 is open and reverse DNS is right.
 - **MCP** is served at `/mcp` by the same program, over the same code as the REST API. It keeps nothing between requests.
   A connection's login is usually fixed before an agent has a key, so without one the tools take the key as an argument:
   an agent can sign up and carry on without anyone changing its settings.

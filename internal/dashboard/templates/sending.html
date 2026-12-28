@@ -1,6 +1,7 @@
 {{define "page"}}{{$d := .D}}{{$f := $d.Form}}
 <div class="top"><h1>Sending</h1></div>
-{{if $d.On}}<ol class="list panel"><li><div class="main">{{$at := print $d.Now.Host ":" $d.Now.Port}}<b>{{if eq $d.Name $d.Now.Host}}{{$at}}{{else}}{{$d.Name}}{{end}}</b><p>Connected{{if ne $d.Name $d.Now.Host}} to {{$at}}{{end}}{{with $d.Now.User}} as {{.}}{{end}}</p>{{if $d.FromEnv}}<p>Set by environment variables.</p>{{end}}</div>
+{{if $d.On}}<ol class="list panel"><li>{{if $d.Now.Direct}}<div class="main"><b>This server</b><p>Connected as {{$d.Host}}. Mail goes straight to each recipient's mail server.</p>{{if $d.FromEnv}}<p>Set by environment variables.</p>{{end}}</div>
+{{else}}<div class="main">{{$at := print $d.Now.Host ":" $d.Now.Port}}<b>{{if eq $d.Name $d.Now.Host}}{{$at}}{{else}}{{$d.Name}}{{end}}</b><p>Connected{{if ne $d.Name $d.Now.Host}} to {{$at}}{{end}}{{with $d.Now.User}} as {{.}}{{end}}</p>{{if $d.FromEnv}}<p>Set by environment variables.</p>{{end}}</div>{{end}}
 {{if not (or $d.FromEnv $d.Editing)}}<a class="text" href="/dashboard/sending?edit">Change</a><form method="post" action="/dashboard/sending" data-confirm="Turn off sending? Agents will only receive mail."><button name="off" value="1" class="text">Turn off</button></form>{{end}}</li></ol>{{end}}
 
 {{if and $d.Editing (not $d.FromEnv)}}
@@ -11,8 +12,10 @@
   <div class="only-ses"><label for="region">AWS region</label><select id="region" name="region">{{range $d.Regions}}<option{{if eq . $f.Region}} selected{{end}}>{{.}}</option>{{end}}</select></div>
   <div class="only-other row"><div class="grow"><label for="host">Server</label><input id="host" name="host" value="{{$f.Host}}" placeholder="smtp.example.com" autocapitalize="none" spellcheck="false"></div><div><label for="port">Port</label><input id="port" name="port" inputmode="numeric" value="{{$f.Port}}" size="5"></div>
   <div><label for="tls">Encryption</label><select id="tls" name="tls"><option value="starttls"{{if eq $f.TLS "starttls"}} selected{{end}}>STARTTLS (587)</option><option value="tls"{{if eq $f.TLS "tls"}} selected{{end}}>TLS (465)</option><option value="none"{{if eq $f.TLS "none"}} selected{{end}}>None</option></select></div></div>
+  <div class="only-direct"><p class="hint">Mail goes straight to each recipient's mail server, with no other service. It needs a fixed IP address, and mail from a new one can land in spam.</p>
+  <ol class="checks" role="status">{{range $f.Checks}}<li data-check="{{.ID}}"{{with .State}} class="{{.}}"{{end}}>{{template "checkbox"}}<div><b>{{.Title}}</b><span class="sr" data-said>{{with .State}} {{.}}{{end}}</span><p data-text>{{.Text}}</p><p data-detail>{{.Detail}}</p></div></li>{{end}}</ol></div>
   <div class="needs-user"><label for="user">SMTP username</label><input id="user" name="user" value="{{$f.User}}" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
-  <div><label for="pass"><span class="pass-key">API key</span><span class="pass-word">SMTP password</span></label><input id="pass" name="pass" type="password" autocomplete="new-password"{{if $f.HasPass}} placeholder="Leave blank to keep the one you entered"{{end}}><input type="hidden" name="kept" value="{{$f.Kept}}"><p class="hint">Stored encrypted</p></div>
+  <div class="needs-pass"><label for="pass"><span class="pass-key">API key</span><span class="pass-word">SMTP password</span></label><input id="pass" name="pass" type="password" autocomplete="new-password"{{if $f.HasPass}} placeholder="Leave blank to keep the one you entered"{{end}}><input type="hidden" name="kept" value="{{$f.Kept}}"><p class="hint">Stored encrypted</p></div>
   <div class="actions"><button class="primary" data-busy="Connecting…">Connect</button>{{if $d.OfferForce}}<button name="force" value="1">Save anyway</button>{{end}}{{if $d.On}}<a class="button quiet" href="/dashboard/sending">Cancel</a>{{end}}</div>
 </form>
 {{end}}
@@ -22,3 +25,4 @@
 {{else}}<ol class="list panel"><li><div class="main"><a href="/dashboard">You need an agent to send from</a><p>Finish setting up</p></div></li></ol>{{end}}</section>
 {{end}}
 {{end}}
+{{define "checkbox"}}<svg class="box" viewBox="0 0 20 20" aria-hidden="true"><rect x="1" y="1" width="18" height="18" rx="5"/><rect class="trace" x="1" y="1" width="18" height="18" rx="5" pathLength="100"/><path class="yes" d="m5.5 10.4 3 3 6-6.6" pathLength="100"/><path class="no" d="m6.8 6.8 6.4 6.4m0-6.4-6.4 6.4" pathLength="100"/></svg>{{end}}

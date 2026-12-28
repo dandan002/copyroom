@@ -1,4 +1,4 @@
-// Package outbound hands queued mail to the relay.
+// Package outbound sends queued mail: through a relay, or straight to each recipient's mail server.
 package outbound
 
 import (
@@ -30,15 +30,17 @@ type Sender struct {
 	// relay is the settings to use, which may change.
 	relay func() config.Relay
 	host  string
-	store *store.Store
-	log   *slog.Logger
-	wake  chan struct{}
+	// direct is for delivering without a relay.
+	direct Direct
+	store  *store.Store
+	log    *slog.Logger
+	wake   chan struct{}
 	// roots are the certificates to trust, or nil for the system's.
 	roots *x509.CertPool
 }
 
-func New(hostname string, relay func() config.Relay, st *store.Store, log *slog.Logger) *Sender {
-	return &Sender{relay: relay, host: hostname, store: st, log: log, wake: make(chan struct{}, workers)}
+func New(hostname string, direct Direct, relay func() config.Relay, st *store.Store, log *slog.Logger) *Sender {
+	return &Sender{relay: relay, host: hostname, direct: direct.orUsual(), store: st, log: log, wake: make(chan struct{}, workers)}
 }
 
 // Check is whether a relay can be reached and signed in to with these settings.
@@ -101,7 +103,11 @@ func (s *Sender) next(ctx context.Context) bool {
 	// Stopping the server shouldn't leave it unknown whether this one went.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Minute)
 	defer cancel()
-	res, retry := s.send(ctx, job)
+	send := s.send
+	if s.relay().Direct {
+		send = s.deliver
+	}
+	res, retry := send(ctx, job)
 	log := s.log.With("message", job.ID, "attempt", job.Attempts)
 	if len(retry) > 0 {
 		if job.Attempts > len(backoff) {
@@ -113,8 +119,8 @@ func (s *Sender) next(ctx context.Context) bool {
 			res.RetryIn = backoff[job.Attempts-1]
 		}
 	}
-	// The relay's words can quote an address, so they're for the agent and not the log.
-	log.Info("handed mail to the relay", "accepted", len(res.Accepted), "refused", len(res.Refused), "to_retry", len(retry))
+	// The other server's words can quote an address, so they're for the agent and not the log.
+	log.Info("handed mail on", "accepted", len(res.Accepted), "refused", len(res.Refused), "to_retry", len(retry))
 	if err := s.store.Record(ctx, job, res); err != nil {
 		log.Error("recording what happened to mail", "err", err)
 	}
@@ -123,32 +129,39 @@ func (s *Sender) next(ctx context.Context) bool {
 
 // send hands an email to the relay, and returns how it went and who's still to reach.
 func (s *Sender) send(ctx context.Context, job store.Job) (res store.Outcome, retry []string) {
-	refuse := func(rcpts []string, err error) {
-		for _, to := range rcpts {
-			res.Refused = append(res.Refused, store.Refusal{Rcpt: to, Why: err.Error()})
-		}
-	}
-	later := func(rcpts []string, err error) { retry, res.Error = append(retry, rcpts...), err.Error() }
 	c, err := s.connect(ctx, s.relay())
 	if err != nil {
 		s.log.Warn("can't use the relay", "err", err)
-		later(job.Rcpts, err)
-		return res, retry
+		return store.Outcome{Error: err.Error()}, job.Rcpts
 	}
 	defer c.Close()
+	res, retry, text := hand(c, job.From, job.Rcpts, job.Raw, func(err error) string { return err.Error() })
+	// SES answers "Ok 010001…-000000", the id replies will name. Other relays' answers match nothing.
+	if f := strings.Fields(text); len(f) > 0 {
+		res.ProviderID = &f[len(f)-1]
+	}
+	c.Quit()
+	return res, retry
+}
+
+// hand gives an email to a server that's ready for it. It returns how it went, who's still to reach, and what the server
+// said on taking it. Why puts an error in words.
+func hand(c *smtp.Client, from string, rcpts []string, raw []byte, why func(error) string) (res store.Outcome, retry []string, text string) {
 	settle := func(rcpts []string, err error) {
-		if permanent(err) {
-			refuse(rcpts, err)
-		} else {
-			later(rcpts, err)
+		if !permanent(err) {
+			retry, res.Error = append(retry, rcpts...), why(err)
+			return
+		}
+		for _, to := range rcpts {
+			res.Refused = append(res.Refused, store.Refusal{Rcpt: to, Why: why(err)})
 		}
 	}
-	if err := c.Mail(job.From, nil); err != nil {
-		settle(job.Rcpts, err)
-		return res, retry
+	if err := c.Mail(from, nil); err != nil {
+		settle(rcpts, err)
+		return res, retry, ""
 	}
 	var ok []string
-	for _, to := range job.Rcpts {
+	for _, to := range rcpts {
 		if err := c.Rcpt(to, nil); err != nil {
 			settle([]string{to}, err)
 		} else {
@@ -156,20 +169,15 @@ func (s *Sender) send(ctx context.Context, job store.Job) (res store.Outcome, re
 		}
 	}
 	if len(ok) == 0 {
-		return res, retry
+		return res, retry, ""
 	}
-	text, err := data(c, job.Raw)
+	text, err := data(c, raw)
 	if err != nil {
 		settle(ok, err)
-		return res, retry
+		return res, retry, ""
 	}
 	res.Accepted = ok
-	// SES answers "Ok 010001…-000000", the id replies will name. Other relays' answers match nothing.
-	if f := strings.Fields(text); len(f) > 0 {
-		res.ProviderID = &f[len(f)-1]
-	}
-	c.Quit()
-	return res, retry
+	return res, retry, text
 }
 
 func data(c *smtp.Client, raw []byte) (string, error) {

@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -55,7 +56,7 @@ func (d *Dashboard) overviewPage(w http.ResponseWriter, r *http.Request, status 
 	}
 	steps := []step{
 		{ID: "domain", Title: "Add a domain", Text: "Already get mail there? Use a subdomain.", Done: t.Domains > 0},
-		{ID: "sending", Title: "Connect a sending service", Text: "Amazon SES or any SMTP service.", Done: d.sending.Get().Enabled()},
+		{ID: "sending", Title: "Set up sending", Text: "Amazon SES, any SMTP service, or this server itself.", Done: d.sending.Get().Enabled()},
 		{ID: "dns", Title: "Add the DNS records", Text: also, Done: t.Verified > 0},
 		{ID: "invite", Title: "Invite an agent", Done: t.Agents > 0},
 	}
@@ -332,6 +333,7 @@ var providers = []provider{
 	{ID: "sendgrid", Name: "SendGrid", Host: "smtp.sendgrid.net", User: "apikey", Port: 587, Link: "https://app.sendgrid.com/settings/api_keys", Hint: "Needs Mail Send access."},
 	{ID: "mailgun", Name: "Mailgun", Host: "smtp.mailgun.org", Port: 587, Link: "https://app.mailgun.com", Hint: "Use your sending domain's SMTP credentials."},
 	{ID: "other", Name: "Other SMTP", Port: 587},
+	{ID: "direct", Name: "This server"},
 }
 
 var sesRegions = []string{"us-east-1", "us-east-2", "us-west-1", "us-west-2", "ca-central-1", "eu-west-1", "eu-west-2", "eu-west-3", "eu-central-1", "eu-north-1", "eu-south-1", "ap-south-1", "ap-southeast-1", "ap-southeast-2", "ap-northeast-1", "ap-northeast-2", "ap-northeast-3", "sa-east-1", "me-south-1", "af-south-1", "il-central-1"}
@@ -346,6 +348,8 @@ func sesRegion(host string) string {
 
 func providerOf(r config.Relay) string {
 	switch {
+	case r.Direct:
+		return "direct"
 	case !r.Enabled() || r.IsSES():
 		return "ses"
 	}
@@ -362,6 +366,7 @@ type sendingForm struct {
 	Port                              int
 	HasPass                           bool
 	Kept                              string // a password that was typed but not saved yet, sealed
+	Checks                            []check
 
 	TestProblem, TestFrom, TestTo string
 }
@@ -384,9 +389,14 @@ func (d *Dashboard) renderSending(w http.ResponseWriter, r *http.Request, status
 	if f.TLS == "" {
 		f.TLS = "starttls"
 	}
+	if f.Checks == nil {
+		for _, s := range outbound.DirectChecks {
+			f.Checks = append(f.Checks, check{Step: s})
+		}
+	}
 	return d.render(w, r, status, "sending", view{Nav: "sending", Title: "Sending", D: map[string]any{
 		"On": now.Enabled(), "Now": now, "FromEnv": d.sending.FromEnv(), "Form": f, "Providers": providers, "Regions": sesRegions, "Agents": agents,
-		"Problem": problem, "Detail": detail, "OfferForce": offerForce, "Editing": problem != "" || r.URL.Query().Has("edit") || !now.Enabled(), "Name": providerName(now),
+		"Problem": problem, "Detail": detail, "OfferForce": offerForce, "Editing": status != http.StatusOK && f.TestProblem == "" || r.URL.Query().Has("edit") || !now.Enabled(), "Host": d.cfg.Hostname, "Name": providerName(now),
 	}})
 }
 
@@ -402,7 +412,7 @@ func providerName(r config.Relay) string {
 
 // serviceFor is the sending service's name, when it's one that has to be told about each domain too.
 func serviceFor(r config.Relay) string {
-	if r.Enabled() && providerOf(r) != "other" {
+	if r.Enabled() && providerOf(r) != "other" && !r.Direct {
 		return providerName(r)
 	}
 	return ""
@@ -415,6 +425,9 @@ func (d *Dashboard) saveSending(w http.ResponseWriter, r *http.Request) error {
 			return err
 		}
 		return done(w, r, "/dashboard/sending", "sending-off")
+	}
+	if r.PostFormValue("provider") == "direct" {
+		return d.saveDirect(w, r)
 	}
 	f := sendingForm{Provider: r.PostFormValue("provider"), Region: r.PostFormValue("region"), Host: strings.ToLower(strings.TrimSpace(r.PostFormValue("host"))), User: strings.TrimSpace(r.PostFormValue("user")), TLS: r.PostFormValue("tls")}
 	f.Port, _ = strconv.Atoi(r.PostFormValue("port"))
@@ -475,15 +488,87 @@ func (d *Dashboard) saveSending(w http.ResponseWriter, r *http.Request) error {
 	if err := d.sending.Save(r.Context(), next); err != nil {
 		return err
 	}
-	d.wake()
+	if force {
+		return d.sendingSaved(w, r, "sending-forced")
+	}
+	return d.sendingSaved(w, r, "sending-saved")
+}
+
+func (d *Dashboard) sendingSaved(w http.ResponseWriter, r *http.Request, note string) error {
+	d.sender.Wake()
 	// While setting up, there's no agent to test with yet, and more to do.
 	if t, err := d.store.Totals(r.Context(), d.org); err == nil && t.Agents == 0 {
 		return done(w, r, "/dashboard", "sending-saved")
 	}
-	if force {
-		return done(w, r, "/dashboard/sending", "sending-forced")
+	return done(w, r, "/dashboard/sending", note)
+}
+
+// check is something to get right before this server can deliver mail itself, and how it went.
+type check struct {
+	outbound.Step
+	State        string // empty, passed or failed
+	Text, Detail string
+}
+
+// passed is when each check last passed. The page does them one by one as they're watched, and saving asks again.
+type passed struct {
+	sync.Mutex
+	at map[string]time.Time
+}
+
+func (d *Dashboard) check(r *http.Request, s outbound.Step) check {
+	if p := d.sender.CheckDirect(r.Context(), d.dns, s.ID); p != nil {
+		return check{s, "failed", p.Text, p.Detail}
 	}
-	return done(w, r, "/dashboard/sending", "sending-saved")
+	d.passed.Lock()
+	defer d.passed.Unlock()
+	if d.passed.at == nil {
+		d.passed.at = map[string]time.Time{}
+	}
+	d.passed.at[s.ID] = time.Now()
+	return check{Step: s, State: "passed"}
+}
+
+// sendingCheck does one check, for the page's script.
+func (d *Dashboard) sendingCheck(w http.ResponseWriter, r *http.Request) error {
+	for _, s := range outbound.DirectChecks {
+		if s.ID == r.PathValue("id") {
+			c := d.check(r, s)
+			w.Header().Set("Content-Type", "application/json")
+			return json.NewEncoder(w).Encode(map[string]string{"state": c.State, "text": c.Text, "detail": c.Detail})
+		}
+	}
+	return store.ErrNotFound
+}
+
+// saveDirect has this server deliver mail itself, but only once every check passes.
+func (d *Dashboard) saveDirect(w http.ResponseWriter, r *http.Request) error {
+	f := sendingForm{Provider: "direct"}
+	if d.sending.FromEnv() {
+		return d.renderSending(w, r, http.StatusBadRequest, f, "Sending is set by environment variables. Change it there.", "", false)
+	}
+	f.Checks = make([]check, len(outbound.DirectChecks))
+	var wg sync.WaitGroup
+	for i, s := range outbound.DirectChecks {
+		d.passed.Lock()
+		recent := time.Since(d.passed.at[s.ID]) < time.Minute
+		d.passed.Unlock()
+		if recent {
+			f.Checks[i] = check{Step: s, State: "passed"}
+			continue
+		}
+		wg.Go(func() { f.Checks[i] = d.check(r, s) })
+	}
+	wg.Wait()
+	for _, c := range f.Checks {
+		if c.State != "passed" {
+			return d.renderSending(w, r, http.StatusBadRequest, f, "", "", false)
+		}
+	}
+	if err := d.sending.Save(r.Context(), config.Relay{Direct: true}); err != nil {
+		return err
+	}
+	return d.sendingSaved(w, r, "sending-saved")
 }
 
 func explainRelay(err error) string {

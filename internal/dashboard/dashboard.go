@@ -26,6 +26,7 @@ import (
 	"github.com/dandan002/mailsend/internal/api"
 	"github.com/dandan002/mailsend/internal/config"
 	"github.com/dandan002/mailsend/internal/dns"
+	"github.com/dandan002/mailsend/internal/outbound"
 	"github.com/dandan002/mailsend/internal/relay"
 	"github.com/dandan002/mailsend/internal/secret"
 	"github.com/dandan002/mailsend/internal/store"
@@ -40,7 +41,7 @@ var staticFiles embed.FS
 // Resolver looks up DNS records, and who's in charge of them.
 type Resolver interface {
 	dns.MXResolver
-	LookupHost(ctx context.Context, name string) ([]string, error)
+	outbound.Names
 	Zone(ctx context.Context, name string) (string, []string)
 }
 
@@ -52,7 +53,8 @@ type Dashboard struct {
 	box     *secret.Box
 	api     *api.API
 	dns     Resolver
-	wake    func()
+	sender  *outbound.Sender
+	passed  passed
 	log     *slog.Logger
 	pages   map[string]*template.Template
 	assets  map[string]asset
@@ -65,8 +67,8 @@ type asset struct {
 	kind string
 }
 
-func New(cfg config.Config, org string, sending *relay.Source, st *store.Store, box *secret.Box, a *api.API, resolver Resolver, wake func(), log *slog.Logger) *Dashboard {
-	d := &Dashboard{cfg: cfg, org: org, sending: sending, store: st, box: box, api: a, dns: resolver, wake: wake, log: log, pages: map[string]*template.Template{}, assets: map[string]asset{}}
+func New(cfg config.Config, org string, sending *relay.Source, st *store.Store, box *secret.Box, a *api.API, resolver Resolver, sender *outbound.Sender, log *slog.Logger) *Dashboard {
+	d := &Dashboard{cfg: cfg, org: org, sending: sending, store: st, box: box, api: a, dns: resolver, sender: sender, log: log, pages: map[string]*template.Template{}, assets: map[string]asset{}}
 	files, _ := fs.Glob(staticFiles, "static/*")
 	// The styles last, since they name other files, whose addresses change with their content.
 	css := slices.IndexFunc(files, func(f string) bool { return path.Ext(f) == ".css" })
@@ -148,6 +150,7 @@ func (d *Dashboard) Handler(next http.Handler) http.Handler {
 	in("POST /dashboard/webhooks/{id}/deliveries/{delivery}/retry", d.retryDelivery)
 	in("GET /dashboard/sending", d.sendingPage)
 	in("POST /dashboard/sending", d.saveSending)
+	in("GET /dashboard/sending/checks/{id}", d.sendingCheck)
 	in("POST /dashboard/sending/test", d.sendTest)
 	in("GET /dashboard/settings", d.settings)
 	in("/dashboard/", func(http.ResponseWriter, *http.Request) error { return store.ErrNotFound })

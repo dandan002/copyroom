@@ -166,7 +166,7 @@ func TestDashboardIsClosed(t *testing.T) {
 	ag, err := e.store.AgentByAddress(context.Background(), e.domain.OrgID, "bot@a.example")
 	must(t, err)
 	msg, agent, dom := "/dashboard/emails/"+m["id"].(string), "/dashboard/agents/"+ag.ID, "/dashboard/domains/"+e.domain.ID
-	get := []string{"/dashboard", "/dashboard/emails", msg, msg + "/html", msg + "/raw", "/dashboard/agents", agent, "/dashboard/domains", dom, dom + "/records", dom + "/zone", "/dashboard/webhooks", "/dashboard/sending", "/dashboard/settings", "/dashboard/password", "/dashboard/nonsense"}
+	get := []string{"/dashboard", "/dashboard/emails", msg, msg + "/html", msg + "/raw", "/dashboard/agents", agent, "/dashboard/domains", dom, dom + "/records", dom + "/zone", "/dashboard/webhooks", "/dashboard/sending", "/dashboard/sending/checks/port", "/dashboard/settings", "/dashboard/password", "/dashboard/nonsense"}
 	post := []string{"/dashboard/agents", agent + "/suspend", agent + "/rotate-key", agent + "/catch-all", "/dashboard/invites", "/dashboard/domains", dom + "/delete", dom + "/skip-dns", "/dashboard/webhooks", "/dashboard/sending", "/dashboard/sending/test", "/dashboard/password", "/dashboard/logout"}
 	out := e.browser()
 	for _, p := range get {
@@ -202,7 +202,7 @@ func TestDashboardSetup(t *testing.T) {
 	e := start(t, func(c *config.Config) { c.Relay = config.Relay{} })
 	b := e.signedIn()
 	_, page := b.post("/dashboard/domains", url.Values{"domain": {"https://Agents.B.example/"}})
-	has(t, page, "agents.b.example", "Connect a sending service first", "Waiting for DNS")
+	has(t, page, "agents.b.example", "Set up sending first", "Waiting for DNS")
 	if res, page := b.post("/dashboard/domains", url.Values{"domain": {"not a domain"}}); res.StatusCode != 400 || !strings.Contains(page, "isn&#39;t a domain name") {
 		t.Errorf("%d", res.StatusCode)
 	}
@@ -487,4 +487,62 @@ func TestDashboardMail(t *testing.T) {
 	if len(seen) < 25 {
 		t.Errorf("only %d pages: %v", len(seen), seen)
 	}
+}
+
+// A server that sends by itself is connected once its checks pass, and not before.
+func TestDashboardSendDirect(t *testing.T) {
+	e := start(t, func(c *config.Config) { c.Relay = config.Relay{} })
+	b := e.signedIn()
+	key := e.signUp("bot")
+	other := e.signUp("other")
+	direct := url.Values{"provider": {"direct"}}
+	e.dns.set("mx:gmail.com", "mx.gmail.example.")
+	e.dns.set("a:mx.gmail.example", "203.0.113.50")
+	e.dns.set("blocked", "yes")
+	res, page := b.post("/dashboard/sending", direct)
+	if res.StatusCode != 400 || strings.Contains(page, "Save anyway") {
+		t.Errorf("connected with port 25 blocked: %d", res.StatusCode)
+	}
+	has(t, page, "blocks outgoing port 25", "Set the reverse DNS of 203.0.113.9 to mail.a.example", `value="direct" id="p-direct" checked`)
+	// Asking for it anyway is no use.
+	if b.post("/dashboard/sending", url.Values{"provider": {"direct"}, "force": {"1"}}); e.sending.Get().Enabled() {
+		t.Error("saved with checks failing")
+	}
+	has(t, b.get("/dashboard/sending/checks/name"), `"state":"passed"`)
+	has(t, b.get("/dashboard/sending/checks/port"), `"state":"failed"`)
+	if res, _ := b.open("GET", "/dashboard/sending/checks/nonsense", nil); res.StatusCode != 404 {
+		t.Errorf("a made-up check: %d", res.StatusCode)
+	}
+
+	e.dns.set("ptr:203.0.113.9", "static-9.host.example.")
+	e.dns.mu.Lock()
+	delete(e.dns.txt, "blocked")
+	e.dns.mu.Unlock()
+	has(t, b.get("/dashboard/sending/checks/reverse"), "static-9.host.example now")
+	e.dns.set("ptr:203.0.113.9", "mail.a.example.")
+	if res, page = b.post("/dashboard/sending", direct); res.StatusCode != 200 {
+		t.Fatalf("%d", res.StatusCode)
+	}
+	has(t, page, "Sending connected", "Connected as mail.a.example")
+	has(t, b.get("/dashboard/domains/"+e.domain.ID), "v=spf1 a:mail.a.example ~all")
+
+	// Out to the world, and to an agent here without leaving.
+	e.dns.set("mx:x.example", "mx.x.example.")
+	e.dns.set("a:mx.x.example", "203.0.113.51")
+	e.dns.set("mx:a.example", "mail.a.example.")
+	e.ok("POST", "/v1/messages", key, obj{"to": []string{"ana@x.example", "other@a.example"}, "subject": "Direct", "text": "x"})
+	e.eventually("both get it", func() bool { return len(e.relay.all()) == 1 && len(e.messages(other, "")) == 1 })
+	if got := e.relay.all()[0]; len(got.to) != 1 || got.to[0] != "ana@x.example" {
+		t.Errorf("the outside server was given %v", got.to)
+	}
+	if m := e.messages(other, "")[0].(obj); m["sender_verified"] != true {
+		t.Error("mail between agents isn't verified")
+	}
+	e.relay.set("never@x.example", 550)
+	e.ok("POST", "/v1/messages", key, obj{"to": "never@x.example", "text": "x"})
+	e.eventually("a refusal is explained", func() bool {
+		return strings.Contains(b.get("/dashboard/emails?status=failed"), `class="why"`)
+	})
+	id := regexp.MustCompile(`data-href="/dashboard/emails/([^"]+)"`).FindStringSubmatch(b.get("/dashboard/emails?status=failed"))[1]
+	has(t, b.get("/dashboard/emails/"+id), "The recipient&#39;s mail server", "mx.x.example said: SMTP error 550")
 }

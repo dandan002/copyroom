@@ -1,4 +1,4 @@
-// Package relay keeps the settings of the SMTP service mail goes out through. They come from the environment, or else
+// Package relay keeps the settings for how mail goes out. They come from the environment, or else
 // from the dashboard, which can change them while the server runs.
 package relay
 
@@ -17,7 +17,7 @@ import (
 
 const setting = "relay"
 
-var ErrFromEnv = errors.New("sending is set up by MAILSEND_RELAY_* in the server's environment, so it can only be changed there")
+var ErrFromEnv = errors.New("sending is set up by MAILSEND_RELAY_* or MAILSEND_SEND_DIRECT in the server's environment, so it can only be changed there")
 
 type Source struct {
 	env   config.Relay

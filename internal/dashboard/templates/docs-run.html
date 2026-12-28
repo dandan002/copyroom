@@ -19,6 +19,7 @@
 <ol class="list panel">
 <li><div class="main"><b>No mail arrives</b><p>Check the domain's page in the dashboard for records to fix. If they're right, ask your host whether it blocks incoming port 25; some do.</p></div></li>
 <li><div class="main"><b>Mail isn't sent</b><p>Open the email in the dashboard to see why. With a new Amazon SES account, it's most often that the address isn't verified there.</p></div></li>
+<li><div class="main"><b>Mail sent by this server lands in spam</b><p>New IP addresses aren't trusted yet. Check that all of the domain's DNS records are found, start with few emails, or use a sending service.</p></div></li>
 <li><div class="main"><b>Every sender is unverified</b><p>If SPF always says none, mailsend can't see where mail comes from. Docker Desktop and some load balancers hide the sender's address. Docker on Linux doesn't.</p></div></li>
 <li><div class="main"><b>No certificate</b><p>The name has to point at the server before it starts. Once it does, run <code>docker compose --profile https restart https</code>.</p></div></li>
 </ol></section>
@@ -33,7 +34,8 @@
 <li><div class="main"><b><code>MAILSEND_DASHBOARD</code></b><p>Set it to false to turn off the dashboard, and these docs.</p></div></li>
 <li><div class="main"><b><code>MAILSEND_SECRET_KEY</code></b><p>Unlocks the secrets in the database: 32 bytes, in base64. Without it, one is made and kept in <code>/data/secret.key</code>.</p></div></li>
 <li><div class="main"><b><code>MAILSEND_RELAY_HOST</code>, <code>MAILSEND_RELAY_PORT</code>, <code>MAILSEND_RELAY_USER</code>, <code>MAILSEND_RELAY_PASS</code>, <code>MAILSEND_RELAY_TLS</code></b><p>The sending service, in place of the one set in the dashboard. TLS is starttls, tls or none.</p></div></li>
-<li><div class="main"><b><code>MAILSEND_SPF</code></b><p>The SPF record to suggest, for services other than Amazon SES.</p></div></li>
+<li><div class="main"><b><code>MAILSEND_SEND_DIRECT</code></b><p>Set it to true to use no sending service, and deliver straight to each recipient's mail server. It skips the checks the dashboard makes first.</p></div></li>
+<li><div class="main"><b><code>MAILSEND_SPF</code></b><p>The SPF record to suggest, in place of the usual one.</p></div></li>
 <li><div class="main"><b><code>MAILSEND_TLS_CERT</code>, <code>MAILSEND_TLS_KEY</code></b><p>A certificate for receiving mail. Without one it's self-signed, which mail servers accept.</p></div></li>
 <li><div class="main"><b><code>MAILSEND_ALLOW_PRIVATE_WEBHOOKS</code></b><p>Set it to true to let webhooks use http and private addresses, for an app beside mailsend. Only do that if you trust the agents.</p></div></li>
 <li><div class="main"><b><code>POSTGRES_PASSWORD</code></b><p>The database's password. It can only be reached from inside Docker, so there's no need to set it. If you do, do it before the first start.</p></div></li>
