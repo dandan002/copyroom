@@ -9,8 +9,8 @@ agent  > POST /v1/agents {"name": "billing-bot", "join_token": "msj_..."}
        < {"address": "billing-bot@agents.acme.com", "key": "ms_..."}
 ```
 
-It's one Go program and Postgres. It receives mail with its own SMTP server, sends through Amazon SES or any other SMTP
-service, and has a dashboard to set it all up and see what goes in and out.
+It's one Go program and Postgres. It receives mail with its own SMTP server, sends through Amazon SES, any other SMTP
+service or by itself, and has a dashboard to set it all up and see what goes in and out.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/dashboard-dark.png"><img alt="The dashboard's overview: mail received and sent each day, and the latest emails" src="docs/dashboard.png"></picture>
 
@@ -37,8 +37,8 @@ data. To use another domain name, set `MAILSEND_LOCAL_DOMAIN`; it needn't be one
 
 ## Set up a real server
 
-You need a server with a public IP that accepts connections on port 25, a domain or subdomain for your agents, and an
-account with an SMTP service. Use a subdomain such as `agents.acme.com` if the main domain already gets mail elsewhere.
+You need a server with a public IP that accepts connections on port 25, a domain or subdomain for your agents, and
+usually an account with an SMTP service. Use a subdomain such as `agents.acme.com` if the main domain already gets mail elsewhere.
 
 1. Point a name at the server, such as `mail.acme.com`, with an A record.
 2. Give mailsend that name and start it. The `https` profile gets a certificate and serves it there.
@@ -49,7 +49,7 @@ account with an SMTP service. Use a subdomain such as `agents.acme.com` if the m
    docker compose exec mailsend mailsend dashboard
    ```
 
-3. Open the link the last command prints. The dashboard takes you through the rest: your domain, a sending service, the
+3. Open the link the last command prints. The dashboard takes you through the rest: your domain, how to send, the
    DNS records, and your first invite.
 
 An invite is one sentence to give your agent:
@@ -145,7 +145,10 @@ for an app running beside mailsend.
   domain's reputation. Change them in `.env`.
 - **Sender checks** need the sender's real IP address. Docker on Linux passes it on; Docker Desktop and some load
   balancers don't, and then SPF shows as `none` and forged mail is marked instead of refused.
-- Some hosts block incoming port 25; ask yours. Outgoing port 25 isn't needed.
+- Some hosts block incoming port 25; ask yours.
+- **Without a sending service**, choose "This server" in Sending, and mail goes straight to each recipient's mail server.
+  That needs a fixed IP address, outgoing port 25, which many hosts block, and reverse DNS that names the server. The
+  dashboard checks all three first. Mail from a new IP address can still land in spam, so a service is the safer choice.
 
 ## Work on it
 

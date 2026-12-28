@@ -4,7 +4,7 @@
 {{if $d.Local}}<ol class="list panel"><li><div class="main"><b>{{template "verified" $dom}}</b><p>No DNS needed on this machine.</p></div></li></ol>
 {{else}}
 {{if $d.Localhost}}<ol class="list panel"><li><div class="main"><b>Running locally</b><p>You don't need DNS on this machine.</p></div><form method="post" action="/dashboard/domains/{{$dom.ID}}/skip-dns"><button class="text">Skip DNS</button></form></li></ol>{{end}}
-{{if and (not $d.Sending) (not $dom.VerifiedAt) (not $d.Localhost)}}<ol class="list panel"><li><div class="main"><b>Connect a sending service first</b><p>The SPF record depends on it.</p></div><a class="text" href="/dashboard/sending">Connect</a></li></ol>{{end}}
+{{if and (not $d.Sending) (not $dom.VerifiedAt) (not $d.Localhost)}}<ol class="list panel"><li><div class="main"><b>Set up sending first</b><p>The SPF record depends on it.</p></div><a class="text" href="/dashboard/sending">Set up</a></li></ol>{{end}}
 {{if $d.SES}}<ol class="list panel"><li><div class="main"><b>Add this domain to Amazon SES</b><p>Create an identity for {{$dom.Name}} and add the records it gives you too. Until then, SES won't send from it.</p></div><a class="text" href="https://{{$d.Region}}.console.aws.amazon.com/ses/home?region={{$d.Region}}#/identities" target="_blank" rel="noreferrer">Open SES{{template "icon" "external"}}</a></li></ol>{{else if $d.Service}}<ol class="list panel"><li><div class="main"><b>Add this domain to {{$d.Service}}</b><p>Add the records it gives you too. Until then, {{$d.Service}} won't send from it.</p></div></li></ol>{{end}}
 <div id="records" data-poll="/dashboard/domains/{{$dom.ID}}/records">{{template "records" .}}</div>
 <noscript><p><a class="button" href="?check">Check now</a></p></noscript>

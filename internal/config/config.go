@@ -35,8 +35,10 @@ type Config struct {
 	Dashboard bool
 }
 
-// Relay is the SMTP service outgoing mail goes through.
+// Relay is how mail goes out: through an SMTP service, or straight to each recipient's mail server.
 type Relay struct {
+	// Direct is without a service. The rest is then unused, but for SPF.
+	Direct           bool
 	Host, User, Pass string
 	Port             int
 	// TLS is "starttls" (default), "tls" or "none".
@@ -45,7 +47,7 @@ type Relay struct {
 	SPF string
 }
 
-func (r Relay) Enabled() bool { return r.Host != "" }
+func (r Relay) Enabled() bool { return r.Direct || r.Host != "" }
 
 // IsSES is whether the relay is Amazon SES.
 func (r Relay) IsSES() bool {
@@ -61,11 +63,13 @@ func (r Relay) SESDomain() string {
 	return region + ".amazonses.com"
 }
 
-// SPFRecord is the SPF record a domain sending through this relay should have.
-func (r Relay) SPFRecord() string {
+// SPFRecord is the SPF record a domain sending this way should have, from a server with this name.
+func (r Relay) SPFRecord(hostname string) string {
 	switch {
 	case r.SPF != "":
 		return r.SPF
+	case r.Direct:
+		return "v=spf1 a:" + hostname + " ~all"
 	case r.IsSES():
 		return "v=spf1 include:amazonses.com ~all"
 	}
@@ -105,12 +109,19 @@ func FromEnv() (Config, error) {
 	}{
 		{"MAILSEND_ALLOW_PRIVATE_WEBHOOKS", "false", &c.AllowPrivateWebhooks},
 		{"MAILSEND_DASHBOARD", "true", &c.Dashboard},
+		{"MAILSEND_SEND_DIRECT", "false", &c.Relay.Direct},
 	} {
 		v, err := strconv.ParseBool(env(b.name, b.def))
 		if err != nil {
 			return c, fmt.Errorf("%s must be true or false", b.name)
 		}
 		*b.to = v
+	}
+	if c.Relay.Direct && c.Relay.Host != "" {
+		return c, fmt.Errorf("MAILSEND_SEND_DIRECT sends without a service, so MAILSEND_RELAY_HOST can't be set too")
+	}
+	if c.Relay.Direct && c.Hostname == "localhost" {
+		return c, fmt.Errorf("MAILSEND_SEND_DIRECT needs this server's public name in MAILSEND_HOSTNAME")
 	}
 	switch c.Relay.TLS {
 	case "starttls", "tls", "none":

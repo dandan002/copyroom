@@ -332,7 +332,7 @@ func outcome(m store.Message) string {
 		}
 		return "Sent"
 	case "failed":
-		return "Not sent: " + or(why, "the sending service refused it")
+		return "Not sent: " + or(why, "it was refused")
 	}
 	if why != "" {
 		return "Not sent yet, trying again soon: " + why

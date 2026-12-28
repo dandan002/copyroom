@@ -41,6 +41,41 @@
     sure.onclose = () => { if (sure.returnValue === "yes") { f.dataset.agreed = "1"; f.requestSubmit(e.submitter); } };
     sure.showModal();
   });
+  // Before this server sends by itself, each check is seen to run. If they all pass there's nothing more to ask.
+  const mark = (li, state, text = "", detail = "") => {
+    li.className = state; li.querySelector("[data-said]").textContent = state && ` ${state}`; li.querySelector("[data-text]").textContent = text; li.querySelector("[data-detail]").textContent = detail;
+  };
+  on("submit", ".connect", async (f, e) => {
+    if (e.defaultPrevented || !f.querySelector("#p-direct:checked") || f.dataset.checked) return;
+    e.preventDefault();
+    if (f.dataset.checking) return;
+    f.dataset.checking = "1";
+    const b = f.querySelector(".primary"), others = [...f.querySelectorAll("[name=provider]")];
+    b.textContent = "Checking…"; b.disabled = true; for (const o of others) o.disabled = true;
+    const all = await Promise.all([...f.querySelectorAll("[data-check]")].map(async (li, i) => {
+      mark(li, "running");
+      // Long enough to be seen, and one after another.
+      const seen = new Promise((r) => setTimeout(r, 700 + 250 * i));
+      let c = { state: "failed", text: "Couldn't check. Try again." };
+      try {
+        const r = await fetch(`/dashboard/sending/checks/${li.dataset.check}`);
+        if (r.redirected) return location.reload();
+        if (r.ok) c = await r.json();
+      } catch {}
+      await seen;
+      mark(li, c.state, c.text, c.detail);
+      return c.state === "passed";
+    }));
+    for (const o of others) o.disabled = false;
+    b.disabled = false; delete f.dataset.checking;
+    if (!all.every(Boolean)) { b.textContent = "Check again"; return; }
+    await new Promise((r) => setTimeout(r, 500));
+    f.dataset.checked = "1"; b.dataset.busy = "Connecting…"; f.requestSubmit(b);
+  });
+  on("change", ".connect [name=provider]", (o) => {
+    for (const li of o.form.querySelectorAll("[data-check]")) mark(li, "");
+    o.form.querySelector(".primary").textContent = "Connect";
+  });
   on("submit", "form", (f, e) => {
     const b = e.submitter;
     if (e.defaultPrevented || f.getAttribute("method") !== "post") return;
@@ -49,7 +84,7 @@
     f.dataset.sent = "1";
     if (b?.dataset.busy) setTimeout(() => { b.textContent = b.dataset.busy; b.disabled = true; });
   });
-  addEventListener("pageshow", () => { for (const f of document.querySelectorAll("form[data-sent]")) delete f.dataset.sent; });
+  addEventListener("pageshow", () => { for (const f of document.querySelectorAll("form")) { delete f.dataset.sent; delete f.dataset.checked; } });
   on("change", "#tls", (s) => { const p = document.getElementById("port"), usual = { starttls: "587", tls: "465", none: "25" }; if (Object.values(usual).includes(p.value) || !p.value) p.value = usual[s.value]; });
   on("change", "form[data-auto] select", (s) => s.form.requestSubmit());
 

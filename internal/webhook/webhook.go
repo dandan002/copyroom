@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/dandan002/mailsend/internal/config"
+	"github.com/dandan002/mailsend/internal/netaddr"
 	"github.com/dandan002/mailsend/internal/secret"
 	"github.com/dandan002/mailsend/internal/store"
 )
@@ -76,34 +77,13 @@ func CheckURL(raw string, allowPrivate bool) error {
 	case u.User != nil || u.Fragment != "":
 		return errors.New("url can't have a username, password or #fragment")
 	}
-	if ip, err := netip.ParseAddr(u.Hostname()); err == nil && !allowPrivate && !public(ip) {
+	if ip, err := netip.ParseAddr(u.Hostname()); err == nil && !allowPrivate && !netaddr.Public(ip) {
 		return errPrivate
 	}
 	return nil
 }
 
 var errPrivate = errors.New("that address is on a private network. Whoever runs this server can allow those with MAILSEND_ALLOW_PRIVATE_WEBHOOKS")
-
-// Ranges that aren't on the internet, or that lead to addresses that aren't, beyond those netip knows.
-var special = func() (out []netip.Prefix) {
-	for _, p := range []string{"0.0.0.0/8", "100.64.0.0/10", "192.0.0.0/24", "192.88.99.0/24", "198.18.0.0/15", "240.0.0.0/4", "64:ff9b::/96", "64:ff9b:1::/48", "2001::/23", "2002::/16", "fec0::/10"} {
-		out = append(out, netip.MustParsePrefix(p))
-	}
-	return out
-}()
-
-func public(ip netip.Addr) bool {
-	ip = ip.Unmap().WithZone("")
-	if !ip.IsGlobalUnicast() || ip.IsPrivate() {
-		return false
-	}
-	for _, p := range special {
-		if p.Contains(ip) {
-			return false
-		}
-	}
-	return true
-}
 
 type Sender struct {
 	store  *store.Store
@@ -126,7 +106,7 @@ func newClient(allowPrivate bool) *http.Client {
 		// Checked on the address being connected to, after DNS, so a name can't be pointed somewhere private later.
 		d.Control = func(_, address string, _ syscall.RawConn) error {
 			ap, err := netip.ParseAddrPort(address)
-			if err != nil || !public(ap.Addr()) {
+			if err != nil || !netaddr.Public(ap.Addr()) {
 				return errPrivate
 			}
 			return nil

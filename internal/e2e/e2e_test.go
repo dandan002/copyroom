@@ -56,15 +56,32 @@ func (d *fakeDNS) LookupMXHosts(_ context.Context, name string) ([]string, error
 	v, err := d.LookupTXT(context.Background(), "mx:"+name)
 	return v, err
 }
-func (d *fakeDNS) LookupHost(context.Context, string) ([]string, error) {
+func (d *fakeDNS) LookupHost(_ context.Context, name string) ([]string, error) {
+	if v, err := d.LookupTXT(context.Background(), "a:"+name); err == nil {
+		return v, nil
+	}
 	return []string{"203.0.113.9"}, nil
 }
 func (d *fakeDNS) Zone(context.Context, string) (string, []string) {
 	return "example", []string{"ada.ns.cloudflare.com."}
 }
-func (d *fakeDNS) LookupMX(context.Context, string) ([]*net.MX, error)        { return nil, nil }
-func (d *fakeDNS) LookupIPAddr(context.Context, string) ([]net.IPAddr, error) { return nil, nil }
-func (d *fakeDNS) LookupAddr(context.Context, string) ([]string, error)       { return nil, nil }
+func (d *fakeDNS) LookupMX(_ context.Context, name string) ([]*net.MX, error) {
+	v, err := d.LookupTXT(context.Background(), "mx:"+name)
+	if err != nil {
+		return nil, nil
+	}
+	return []*net.MX{{Host: v[0], Pref: 10}}, nil
+}
+func (d *fakeDNS) LookupIPAddr(_ context.Context, name string) ([]net.IPAddr, error) {
+	v, err := d.LookupTXT(context.Background(), "a:"+name)
+	if err != nil {
+		return nil, nil
+	}
+	return []net.IPAddr{{IP: net.ParseIP(v[0])}}, nil
+}
+func (d *fakeDNS) LookupAddr(_ context.Context, ip string) ([]string, error) {
+	return d.LookupTXT(context.Background(), "ptr:"+ip)
+}
 
 type sentMail struct {
 	from string
@@ -200,7 +217,18 @@ func start(t *testing.T, change func(*config.Config)) *env {
 	sending, err := relay.New(ctx, cfg.Relay, st, box)
 	must(t, err)
 	e.sending = sending
-	sender := outbound.New(cfg.Hostname, func() config.Relay {
+	inL := listen(t)
+	// Every mail server elsewhere is the stand-in, unless port 25 is blocked.
+	direct := outbound.Direct{Self: inL.Addr().String(), DNS: e.dns, Dial: func(ctx context.Context, network, address string) (net.Conn, error) {
+		if strings.HasSuffix(address, ":25") {
+			if _, err := e.dns.LookupTXT(ctx, "blocked"); err == nil {
+				return nil, errors.New("connection timed out")
+			}
+			address = relayL.Addr().String()
+		}
+		return (&net.Dialer{}).DialContext(ctx, network, address)
+	}}
+	sender := outbound.New(cfg.Hostname, direct, func() config.Relay {
 		r := sending.Get()
 		if r.IsSES() {
 			r.Host, r.Port = "127.0.0.1", e.relayPort
@@ -210,11 +238,10 @@ func start(t *testing.T, change func(*config.Config)) *env {
 	a := api.New(cfg, sending.Get, st, box, sender.Wake, log)
 	in, err := inbound.New(cfg, st, e.dns, log)
 	must(t, err)
-	inL := listen(t)
 	go in.Serve(inL)
 	org, err := st.Org(ctx, "default")
 	must(t, err)
-	web := httptest.NewServer(dashboard.New(cfg, org, sending, st, box, a, e.dns, sender.Wake, log).Handler(a.Handler()))
+	web := httptest.NewServer(dashboard.New(cfg, org, sending, st, box, a, e.dns, sender, log).Handler(a.Handler()))
 	e.url, e.smtp = web.URL, inL.Addr().String()
 	var wg sync.WaitGroup
 	hooks := webhook.New(cfg, st, box, log)

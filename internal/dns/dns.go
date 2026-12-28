@@ -60,7 +60,7 @@ func Records(d store.Domain, hostname string, relay config.Relay) []Record {
 		{"TXT", "_mailsend." + d.Name, "mailsend-verify=" + d.VerifyToken, true, "proves you own the domain"},
 		{"TXT", d.DKIMSelector + "._domainkey." + d.Name, "v=DKIM1; k=rsa; p=" + d.DKIMPublic, true, "signs outgoing mail (DKIM)"},
 		{"MX", d.Name, "10 " + hostname, false, "receives mail"},
-		{"TXT", d.Name, relay.SPFRecord(), false, "allows sending (SPF). Merge with any existing SPF record"},
+		{"TXT", d.Name, relay.SPFRecord(hostname), false, "allows sending (SPF). Merge with any existing SPF record"},
 		{"TXT", "_dmarc." + d.Name, "v=DMARC1; p=none", false, "sets the policy for mail that fails checks (DMARC)"},
 	}
 }

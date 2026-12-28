@@ -34,7 +34,7 @@ func serve(ctx context.Context, cfg config.Config, st *store.Store, box *secret.
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
 
-	sender := outbound.New(cfg.Hostname, sending.Get, st, log)
+	sender := outbound.New(cfg.Hostname, outbound.Direct{Self: cfg.SMTPAddr}, sending.Get, st, log)
 	hooks := webhook.New(cfg, st, box, log)
 	a := api.New(cfg, sending.Get, st, box, sender.Wake, log)
 	in, err := inbound.New(cfg, st, net.DefaultResolver, log)
@@ -48,7 +48,7 @@ func serve(ctx context.Context, cfg config.Config, st *store.Store, box *secret.
 	resolver := &dns.Net{}
 	handler := a.Handler()
 	if cfg.Dashboard {
-		handler = dashboard.New(cfg, org, sending, st, box, a, resolver, sender.Wake, log).Handler(handler)
+		handler = dashboard.New(cfg, org, sending, st, box, a, resolver, sender, log).Handler(handler)
 	}
 	web := &http.Server{
 		Handler: handler, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 5 * time.Minute, WriteTimeout: 10 * time.Minute, IdleTimeout: 2 * time.Minute,
@@ -70,7 +70,7 @@ func serve(ctx context.Context, cfg config.Config, st *store.Store, box *secret.
 	wg.Go(func() { sending.Run(ctx, log) })
 	wg.Go(func() { sender.Run(ctx) })
 	if !sending.Get().Enabled() {
-		log.Warn("no sending service is set up, so agents can receive mail but not send it")
+		log.Warn("sending isn't set up, so agents can receive mail but not send it")
 	}
 	failed := make(chan error, 2)
 	go func() {
