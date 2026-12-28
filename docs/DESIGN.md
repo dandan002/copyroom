@@ -45,6 +45,9 @@ agent ──HTTPS──▶ API ─▶ write, sign ─▶ outbox ─────�
 - **Checking senders.** SPF, DKIM and DMARC boil down to `sender_verified`: did the From domain really send this? Mail
   that fails when its domain asks for rejection is refused; the rest is delivered and marked. An added header can hide
   the signed one, so mail with two `From` headers is refused, and with two of another it's never `sender_verified`.
+- **Strangers' share.** One address gets 10 of the 200 connections for incoming mail, a minute to say something and half
+  an hour to finish. An email over 256 KB waits on disk as it arrives, and four at a time are read into memory, so slow
+  senders hold none. Where senders' addresses are hidden, only the total holds.
 - **`new_text`** is the message without the history quoted below it, and **`automated`** marks mail not to answer.
 - **Waiting.** `GET /v1/messages?wait=60` returns the moment mail arrives. Agents often have no address a webhook could
   reach. `seq` is given out under a lock for each agent, so following along with `after` never skips a message.
@@ -57,12 +60,14 @@ agent ──HTTPS──▶ API ─▶ write, sign ─▶ outbox ─────�
   straight to its own SMTP port. The dashboard turns this on only once port 25 is open and reverse DNS is right.
 - **MCP** is served at `/mcp` by the same program, over the same code as the REST API. It keeps nothing between requests.
   A connection's login is usually fixed before an agent has a key, so without one the tools take the key as an argument:
-  an agent can sign up and carry on without anyone changing its settings.
+  an agent can sign up and carry on without anyone changing its settings. Such a request can only be small, since the key
+  is found after reading it.
 - **Webhooks** are queued in the same transaction as the message they're about, so neither exists without the other, and
   tried again for about a day. They go only to public addresses, checked as each connection is made, so an agent that's
   been tricked can't use the server to reach the network it's on. Whoever runs it can lift that.
 - **The dashboard** is plain HTML from the same program, with nothing to build. One password signs in, and links made on
-  the command line, which is how the first person proves the server is theirs. Emails are written by strangers, so their
+  the command line, which is how the first person proves the server is theirs. Passwords
+  are limited to ten tries from each address, counted before they're checked. Emails are written by strangers, so their
   HTML is shown in a frame that can't run scripts or load anything, so opening one tells its sender nothing.
 - **DNS checks** ask the domain's own name servers first. Others may remember for half an hour that a record wasn't there.
   Verified domains are checked again every hour. Getting no answer never counts as a missing record.

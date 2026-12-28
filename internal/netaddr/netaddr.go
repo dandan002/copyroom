@@ -25,3 +25,15 @@ func Public(ip netip.Addr) bool {
 	}
 	return true
 }
+
+// Network is what one stranger is taken to have: an IPv4 address, or the /64 of an IPv6 one, since whoever has one
+// address there has them all.
+func Network(ip netip.Addr) netip.Prefix {
+	ip = ip.Unmap().WithZone("")
+	bits := 32
+	if ip.Is6() {
+		bits = 64
+	}
+	p, _ := ip.Prefix(bits)
+	return p
+}

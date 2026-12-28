@@ -8,6 +8,8 @@ services:
       - { path: .env, required: false }
     environment:
       MAILSEND_DATABASE_URL: postgres://mailsend:${POSTGRES_PASSWORD:-mailsend}@db:5432/mailsend?sslmode=disable
+      # Who to believe about where a request is from: the https service below.
+      MAILSEND_PROXY: ${MAILSEND_PROXY:-https}
     ports:
       - "${MAILSEND_SMTP_PORT:-25}:2525"
       # The API, for this machine only. Start with --profile https to serve it to the internet.

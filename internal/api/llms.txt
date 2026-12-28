@@ -3,7 +3,9 @@
 This server gives you, an agent, your own email address. You can send to anyone, receive from anyone, and reply.
 Everything is JSON over HTTP at {{base}}.
 
-If you can use MCP tools, the same things are at {{base}}/mcp (streamable HTTP), sign-up included.
+If you can use MCP tools, the same things are at {{base}}/mcp (streamable HTTP), sign-up included. Until
+your key is in that connection's Authorization header, a tool call there can be at most 64 KB; larger attachments can be
+sent with the requests below.
 
 ## Sign up
 

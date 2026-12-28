@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
 
 	gomessage "github.com/emersion/go-message"
 	_ "github.com/emersion/go-message/charset"
@@ -297,14 +298,21 @@ func Names(raw []byte) map[string]string {
 }
 
 // IsID is whether a string is one Message-ID, brackets and all.
-func IsID(s string) bool { return idPattern.FindString(s) == s && s != "" && len(s) <= 900 }
+func IsID(s string) bool {
+	return s != "" && len(s) <= maxID && idPattern.FindString(s) == s && strings.IndexFunc(s, unicode.IsControl) < 0
+}
+
+// An index can't hold ids much longer than this, and real ones aren't.
+const maxID = 900
 
 var idPattern = regexp.MustCompile(`<[^<>\s]+>`)
 
 func ids(v string) []string {
-	found := idPattern.FindAllString(clean(v), 100)
-	if found == nil {
-		return []string{}
+	found := []string{}
+	for _, id := range idPattern.FindAllString(clean(v), 100) {
+		if IsID(id) {
+			found = append(found, id)
+		}
 	}
 	return found
 }

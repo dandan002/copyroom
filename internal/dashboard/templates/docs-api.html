@@ -139,7 +139,7 @@ except MailsendError as e:
 <div><dt><code>domain_unverified</code></dt><dd>409. The domain's DNS records aren't right yet.</dd></div>
 <div><dt><code>idempotency_key_reused</code></dt><dd>409. That key was used for a different email.</dd></div>
 <div><dt><code>too_many_webhooks</code></dt><dd>409. The agent has 10 already.</dd></div>
-<div><dt><code>too_large</code></dt><dd>413. The email is over the limit.</dd></div>
+<div><dt><code>too_large</code></dt><dd>413. The email is over the limit, or an MCP request without a key in its header is over 64 KB.</dd></div>
 <div><dt><code>rate_limited</code></dt><dd>429. Too many emails in the past hour.</dd></div>
 <div><dt><code>internal</code></dt><dd>500. Something broke here. Try again shortly.</dd></div>
 <div><dt><code>sending_off</code></dt><dd>503. Sending isn't set up on this server yet.</dd></div>

@@ -145,6 +145,8 @@ for an app running beside mailsend.
   domain's reputation. Change them in `.env`.
 - **Sender checks** need the sender's real IP address. Docker on Linux passes it on; Docker Desktop and some load
   balancers don't, and then SPF shows as `none` and forged mail is marked instead of refused.
+- **Your own reverse proxy**, in place of the one that comes with mailsend, goes in `MAILSEND_PROXY`, so that wrong
+  passwords are counted for each visitor and not for everyone.
 - Some hosts block incoming port 25; ask yours.
 - **Without a sending service**, choose "This server" in Sending, and mail goes straight to each recipient's mail server.
   That needs a fixed IP address, outgoing port 25, which many hosts block, and reverse DNS that names the server. The

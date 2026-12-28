@@ -3,6 +3,7 @@ package e2e
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"slices"
 	"strings"
@@ -200,4 +201,28 @@ func TestMCPConnections(t *testing.T) {
 	}
 	e.refused(401, "POST", "/mcp", "ms_wrong", obj{"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
 	e.refused(401, "POST", "/mcp", "something-else", obj{"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+}
+
+func TestMCPSize(t *testing.T) {
+	e := start(t, nil)
+	key := e.signUp("bot")
+	files := []obj{{"filename": "a.bin", "content": strings.Repeat("AAAA", 30<<10)}}
+	big := obj{"to": []string{"ana@x.example"}, "subject": "Hi", "text": "hi", "attachments": files}
+	// A stranger can't have the server hold much, even in pieces of no stated length.
+	call := obj{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": obj{"name": "send_email", "arguments": big}}
+	e.refused(413, "POST", "/mcp", "", call)
+	e.refused(413, "POST", "/mcp", e.join, call)
+	body, err := json.Marshal(call)
+	must(t, err)
+	r, err := http.NewRequest("POST", e.url+"/mcp", io.MultiReader(strings.NewReader(string(body))))
+	must(t, err)
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("Accept", "application/json, text/event-stream")
+	res, err := http.DefaultClient.Do(r)
+	must(t, err)
+	res.Body.Close()
+	if res.StatusCode != 413 {
+		t.Errorf("of no stated length: %d", res.StatusCode)
+	}
+	e.connect("Bearer "+key).do("send_email", big)
 }
