@@ -1,4 +1,4 @@
-// Mailsend gives AI agents their own email addresses on a domain you control.
+// Copyroom gives AI agents their own email addresses on a domain you control.
 package main
 
 import (
@@ -10,52 +10,53 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/dandan002/mailsend/internal/cli"
-	"github.com/dandan002/mailsend/internal/config"
-	"github.com/dandan002/mailsend/internal/relay"
-	"github.com/dandan002/mailsend/internal/secret"
-	"github.com/dandan002/mailsend/internal/store"
+	"github.com/dandan002/copyroom/internal/cli"
+	"github.com/dandan002/copyroom/internal/config"
+	"github.com/dandan002/copyroom/internal/relay"
+	"github.com/dandan002/copyroom/internal/secret"
+	"github.com/dandan002/copyroom/internal/store"
 )
 
-const usage = `mailsend gives AI agents their own email addresses on a domain you control.
+const usage = `Copyroom gives AI agents their own email addresses on a domain you control.
 
 Email, from any computer:
 
 %s
-mailsend help <command> says more about each. All of them take --json.
+copyroom help <command> says more about each. All of them take --json.
 
 Running a server, on the server itself:
 
-  mailsend serve                              run the server
-  mailsend dashboard                          make a link that signs you in to the dashboard, once
+  copyroom serve                              run the server
+  copyroom dashboard                          make a link that signs you in to the dashboard, once
 
-  mailsend domain add <domain>                add a domain and show the DNS records it needs
-  mailsend domain check <domain>              look those records up, and verify the domain if they're right
-  mailsend domain list
-  mailsend domain catch-all <domain> <name>   send unclaimed addresses to one agent ("none" to stop)
+  copyroom domain add <domain>                add a domain and show the DNS records it needs
+  copyroom domain check <domain>              look those records up, and verify the domain if they're right
+  copyroom domain list
+  copyroom domain catch-all <domain> <name>   send unclaimed addresses to one agent ("none" to stop)
 
-  mailsend token create <domain>              make a join token agents sign up with
+  copyroom token create <domain>              make a join token agents sign up with
       [--uses N] [--expires 24h] [--label text]
-  mailsend token list
-  mailsend token revoke <id>
+  copyroom token list
+  copyroom token revoke <id>
 
-  mailsend agent list
-  mailsend agent create <address>             make an agent yourself, and show its key
+  copyroom agent list
+  copyroom agent create <address>             make an agent yourself, and show its key
       [--display-name text]
-  mailsend agent suspend <address>            stop an agent at once
-  mailsend agent resume <address>
-  mailsend agent rotate-key <address>         replace an agent's key, and show the new one
+  copyroom agent suspend <address>            stop an agent at once
+  copyroom agent resume <address>
+  copyroom agent rotate-key <address>         replace an agent's key, and show the new one
 
-  mailsend webhook add <address> <url>        tell an app when an agent gets mail
+  copyroom webhook add <address> <url>        tell an app when an agent gets mail
       [--events message.received,message.sent,message.failed]
-  mailsend webhook list <address>
-  mailsend webhook delete <address> <id>
+  copyroom webhook list <address>
+  copyroom webhook delete <address> <id>
 
 Those other than serve take --org <name>, for servers shared by several customers.
-Settings come from MAILSEND_* environment variables; see the README.
+Settings come from COPYROOM_* environment variables; see the README.
 `
 
 func main() {
+	config.AcceptOldNames()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if err := run(ctx, os.Args[1:]); err != nil {
@@ -66,7 +67,7 @@ func main() {
 		if status, ok := errors.AsType[cli.Exit](err); ok {
 			os.Exit(int(status))
 		}
-		fmt.Fprintln(os.Stderr, "mailsend:", err)
+		fmt.Fprintln(os.Stderr, "copyroom:", err)
 		os.Exit(1)
 	}
 }
@@ -86,18 +87,18 @@ func run(ctx context.Context, args []string) error {
 	args = args[1:]
 	if cmd != "serve" && cmd != "dashboard" {
 		if len(args) == 0 {
-			return fmt.Errorf("unknown command %q; see mailsend help", cmd)
+			return fmt.Errorf("unknown command %q; see copyroom help", cmd)
 		}
 		cmd, args = cmd+" "+args[0], args[1:]
 	}
 	c, ok := commands[cmd]
 	if cmd != "serve" && !ok {
-		return fmt.Errorf("unknown command %q; see mailsend help", cmd)
+		return fmt.Errorf("unknown command %q; see copyroom help", cmd)
 	}
 
 	cfg, err := config.FromEnv()
-	if err != nil && cmd != "serve" && os.Getenv("MAILSEND_DATABASE_URL") == "" {
-		return fmt.Errorf("%q only works on the server itself, where MAILSEND_DATABASE_URL is set", "mailsend "+cmd)
+	if err != nil && cmd != "serve" && os.Getenv("COPYROOM_DATABASE_URL") == "" {
+		return fmt.Errorf("%q only works on the server itself, where COPYROOM_DATABASE_URL is set", "copyroom "+cmd)
 	}
 	if err != nil {
 		return err
@@ -140,7 +141,7 @@ func run(ctx context.Context, args []string) error {
 		}
 	}
 	if len(rest) != c.args {
-		return fmt.Errorf("%q takes %d argument(s), not %d; see mailsend help", cmd, c.args, len(rest))
+		return fmt.Errorf("%q takes %d argument(s), not %d; see copyroom help", cmd, c.args, len(rest))
 	}
 	if a.org, err = st.Org(ctx, *org); err != nil {
 		return err

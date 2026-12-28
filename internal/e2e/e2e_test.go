@@ -1,5 +1,5 @@
 // Package e2e runs the whole server against a real Postgres, with a stand-in for the relay and for DNS. It needs
-// MAILSEND_TEST_DATABASE_URL, for a user that may create databases.
+// COPYROOM_TEST_DATABASE_URL, for a user that may create databases.
 package e2e
 
 import (
@@ -24,16 +24,16 @@ import (
 	"github.com/emersion/go-smtp"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/dandan002/mailsend/internal/api"
-	"github.com/dandan002/mailsend/internal/config"
-	"github.com/dandan002/mailsend/internal/dashboard"
-	"github.com/dandan002/mailsend/internal/inbound"
-	"github.com/dandan002/mailsend/internal/message"
-	"github.com/dandan002/mailsend/internal/outbound"
-	"github.com/dandan002/mailsend/internal/relay"
-	"github.com/dandan002/mailsend/internal/secret"
-	"github.com/dandan002/mailsend/internal/store"
-	"github.com/dandan002/mailsend/internal/webhook"
+	"github.com/dandan002/copyroom/internal/api"
+	"github.com/dandan002/copyroom/internal/config"
+	"github.com/dandan002/copyroom/internal/dashboard"
+	"github.com/dandan002/copyroom/internal/inbound"
+	"github.com/dandan002/copyroom/internal/message"
+	"github.com/dandan002/copyroom/internal/outbound"
+	"github.com/dandan002/copyroom/internal/relay"
+	"github.com/dandan002/copyroom/internal/secret"
+	"github.com/dandan002/copyroom/internal/store"
+	"github.com/dandan002/copyroom/internal/webhook"
 )
 
 // --- stand-ins
@@ -161,18 +161,18 @@ func listen(t *testing.T) net.Listener {
 
 // database is an empty one of the test's own, dropped afterwards.
 func database(t *testing.T) (*store.Store, *pgxpool.Pool) {
-	url := os.Getenv("MAILSEND_TEST_DATABASE_URL")
+	url := os.Getenv("COPYROOM_TEST_DATABASE_URL")
 	if url == "" {
 		if os.Getenv("CI") != "" {
-			t.Fatal("MAILSEND_TEST_DATABASE_URL isn't set")
+			t.Fatal("COPYROOM_TEST_DATABASE_URL isn't set")
 		}
-		t.Skip("MAILSEND_TEST_DATABASE_URL isn't set")
+		t.Skip("COPYROOM_TEST_DATABASE_URL isn't set")
 	}
 	t.Parallel()
 	ctx := context.Background()
 	server, err := pgxpool.New(ctx, url)
 	must(t, err)
-	name := "mailsend_" + strings.ReplaceAll(strings.ToLower(t.Name()), "/", "_")
+	name := "copyroom_" + strings.ReplaceAll(strings.ToLower(t.Name()), "/", "_")
 	_, err = server.Exec(ctx, `drop database if exists `+name)
 	must(t, err)
 	_, err = server.Exec(ctx, `create database `+name)
@@ -258,8 +258,8 @@ func start(t *testing.T, change func(*config.Config)) *env {
 
 	private, public, err := message.NewDKIMKey()
 	must(t, err)
-	must(t, st.AddDomain(ctx, store.Domain{OrgID: org, Name: "a.example", VerifyToken: "v", DKIMSelector: "mailsend", DKIMKeySealed: box.Seal(private, "dkim:a.example"), DKIMPublic: public}))
-	e.dns.set("mailsend._domainkey.a.example", "v=DKIM1; k=rsa; p="+public)
+	must(t, st.AddDomain(ctx, store.Domain{OrgID: org, Name: "a.example", VerifyToken: "v", DKIMSelector: "copyroom", DKIMKeySealed: box.Seal(private, "dkim:a.example"), DKIMPublic: public}))
+	e.dns.set("copyroom._domainkey.a.example", "v=DKIM1; k=rsa; p="+public)
 	e.domain, err = st.Domain(ctx, org, "a.example")
 	must(t, err)
 	e.join = secret.NewToken(secret.JoinTokenPrefix)
@@ -615,7 +615,7 @@ func TestAgentsWriteToEachOther(t *testing.T) {
 	e.eventually("it's sent", func() bool { return len(e.relay.all()) == 1 })
 	raw := e.relay.all()[0].raw
 	// The server knows its own domains' keys without DNS.
-	e.dns.set("mailsend._domainkey.a.example", "")
+	e.dns.set("copyroom._domainkey.a.example", "")
 	must(t, e.deliver(raw, "two@a.example"))
 	must(t, e.deliver(bytes.Replace(raw, []byte("Ready?"), []byte("Pay me"), 1), "two@a.example"))
 	ms := e.messages(two, "")

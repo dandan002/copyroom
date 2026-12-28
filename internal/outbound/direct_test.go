@@ -15,7 +15,7 @@ import (
 
 	"github.com/emersion/go-smtp"
 
-	"github.com/dandan002/mailsend/internal/store"
+	"github.com/dandan002/copyroom/internal/store"
 )
 
 // world is mail servers by address, and the DNS that leads to them.

@@ -14,7 +14,7 @@ func TestDocsListCommands(t *testing.T) {
 		t.Fatal(err)
 	}
 	said := map[string]bool{}
-	for _, m := range regexp.MustCompile(`<b><code>mailsend ([a-z -]+?)(?: &lt;|</code>)`).FindAllStringSubmatch(string(b), -1) {
+	for _, m := range regexp.MustCompile(`<b><code>copyroom ([a-z -]+?)(?: &lt;|</code>)`).FindAllStringSubmatch(string(b), -1) {
 		said[m[1]] = true
 		if _, ok := commands[m[1]]; !ok {
 			t.Errorf("the docs list %q, which doesn't exist", m[1])
@@ -24,7 +24,7 @@ func TestDocsListCommands(t *testing.T) {
 		if !said[c] {
 			t.Errorf("the docs don't list %q", c)
 		}
-		if !strings.Contains(usage, "mailsend "+c) {
+		if !strings.Contains(usage, "copyroom "+c) {
 			t.Errorf("help doesn't list %q", c)
 		}
 	}

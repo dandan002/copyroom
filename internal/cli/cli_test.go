@@ -153,7 +153,7 @@ func TestServerURL(t *testing.T) {
 }
 
 func TestAccounts(t *testing.T) {
-	s := accounts{filepath.Join(t.TempDir(), "deep", "mailsend")}
+	s := accounts{filepath.Join(t.TempDir(), "deep", "copyroom")}
 	if a, err := s.chosen(); a != "" || err != nil {
 		t.Errorf("got %q, %v", a, err)
 	}
@@ -220,8 +220,24 @@ func TestHelp(t *testing.T) {
 		t.Errorf("help lists %d of %d commands", len(Order), len(commands))
 	}
 	for _, name := range Order {
-		if h := Help(name); !strings.Contains(h, "mailsend "+commands[name].usage) || !strings.Contains(h, "--json") {
+		if h := Help(name); !strings.Contains(h, "copyroom "+commands[name].usage) || !strings.Contains(h, "--json") {
 			t.Errorf("%s: %s", name, h)
 		}
+	}
+}
+
+func TestAccountsDir(t *testing.T) {
+	config := t.TempDir()
+	old, dir := filepath.Join(config, "mailsend"), filepath.Join(config, "copyroom")
+	if got := accountsDir(config); got != dir {
+		t.Errorf("with neither, got %s", got)
+	}
+	os.Mkdir(old, 0o700)
+	if got := accountsDir(config); got != old {
+		t.Errorf("with addresses under the old name, got %s", got)
+	}
+	os.Mkdir(dir, 0o700)
+	if got := accountsDir(config); got != dir {
+		t.Errorf("with both, got %s", got)
 	}
 }

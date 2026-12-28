@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dandan002/mailsend/internal/message"
+	"github.com/dandan002/copyroom/internal/message"
 )
 
 type records map[string]string

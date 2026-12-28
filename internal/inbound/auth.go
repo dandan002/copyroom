@@ -13,7 +13,7 @@ import (
 	"github.com/emersion/go-msgauth/dmarc"
 	"golang.org/x/net/publicsuffix"
 
-	"github.com/dandan002/mailsend/internal/store"
+	"github.com/dandan002/copyroom/internal/store"
 )
 
 // ownKeys answers for the signing keys of domains here from the database, so agents on this server can verify each

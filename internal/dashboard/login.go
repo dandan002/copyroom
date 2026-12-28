@@ -10,8 +10,8 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
-	"github.com/dandan002/mailsend/internal/secret"
-	"github.com/dandan002/mailsend/internal/store"
+	"github.com/dandan002/copyroom/internal/secret"
+	"github.com/dandan002/copyroom/internal/store"
 )
 
 const (
@@ -24,9 +24,9 @@ func (d *Dashboard) secure() bool { return strings.HasPrefix(d.cfg.BaseURL, "htt
 
 func (d *Dashboard) cookieName() string {
 	if d.secure() {
-		return "__Host-mailsend"
+		return "__Host-copyroom"
 	}
-	return "mailsend"
+	return "copyroom"
 }
 
 // session is the hash of the reader's session, and whether they're signed in.

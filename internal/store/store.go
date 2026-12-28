@@ -98,7 +98,7 @@ func (s *Store) Listen(ctx context.Context, onMessage func(agentID string), onWe
 		return err
 	}
 	defer conn.Close(context.WithoutCancel(ctx))
-	if _, err := conn.Exec(ctx, `listen mailsend_message; listen mailsend_webhook`); err != nil {
+	if _, err := conn.Exec(ctx, `listen copyroom_message; listen copyroom_webhook`); err != nil {
 		return err
 	}
 	onMessage("")
@@ -108,7 +108,7 @@ func (s *Store) Listen(ctx context.Context, onMessage func(agentID string), onWe
 		if err != nil {
 			return err
 		}
-		if n.Channel == "mailsend_webhook" {
+		if n.Channel == "copyroom_webhook" {
 			onWebhook()
 		} else {
 			onMessage(n.Payload)

@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/dandan002/mailsend/internal/store"
+	"github.com/dandan002/copyroom/internal/store"
 )
 
 // client talks to a server's API as one agent.
@@ -58,7 +58,7 @@ func (c *client) call(ctx context.Context, method, path string, body, out any, i
 		return err
 	}
 	if err := json.Unmarshal(b, out); err != nil {
-		return fmt.Errorf("%s doesn't answer like a mailsend server", c.server)
+		return fmt.Errorf("%s doesn't answer like a Copyroom server", c.server)
 	}
 	return nil
 }
@@ -90,7 +90,7 @@ func (c *client) once(ctx context.Context, method, path string, body []byte, ide
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "mailsend-cli")
+	req.Header.Set("User-Agent", "copyroom-cli")
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -125,7 +125,7 @@ func (c *client) once(ctx context.Context, method, path string, body []byte, ide
 	if json.Unmarshal(b, &said) == nil && said.Error.Message != "" {
 		return nil, refusal{res.StatusCode, said.Error.Code, said.Error.Message}
 	}
-	return nil, refusal{status: res.StatusCode, message: fmt.Sprintf("%s answered %s, which isn't what a mailsend server says", c.server, res.Status)}
+	return nil, refusal{status: res.StatusCode, message: fmt.Sprintf("%s answered %s, which isn't what a Copyroom server says", c.server, res.Status)}
 }
 
 // email is a message, along with the JSON it came as.
@@ -149,7 +149,7 @@ func (c *client) list(ctx context.Context, q url.Values, wait time.Duration) ([]
 	}
 	var out struct{ Messages []email }
 	if err := json.Unmarshal(b, &out); err != nil {
-		return nil, fmt.Errorf("%s doesn't answer like a mailsend server", c.server)
+		return nil, fmt.Errorf("%s doesn't answer like a Copyroom server", c.server)
 	}
 	return out.Messages, nil
 }
@@ -163,7 +163,7 @@ func (c *client) message(ctx context.Context, which string) (email, error) {
 			return email{}, err
 		}
 		if n < 1 || len(ms) == 0 || ms[0].Seq != n {
-			return email{}, fmt.Errorf("you have no email numbered %d; mailsend inbox lists them", n)
+			return email{}, fmt.Errorf("you have no email numbered %d; copyroom inbox lists them", n)
 		}
 		id = ms[0].ID
 	}
@@ -171,7 +171,7 @@ func (c *client) message(ctx context.Context, which string) (email, error) {
 	err := c.call(ctx, http.MethodGet, "/v1/messages/"+url.PathEscape(id), nil, &m, "")
 	var r refusal
 	if errors.As(err, &r) && r.status == http.StatusNotFound {
-		return m, fmt.Errorf("you have no email %q; mailsend inbox lists them", which)
+		return m, fmt.Errorf("you have no email %q; copyroom inbox lists them", which)
 	}
 	return m, err
 }

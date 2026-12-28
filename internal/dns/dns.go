@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/dandan002/mailsend/internal/config"
-	"github.com/dandan002/mailsend/internal/store"
+	"github.com/dandan002/copyroom/internal/config"
+	"github.com/dandan002/copyroom/internal/store"
 )
 
 type Record struct {
@@ -56,8 +56,10 @@ type MXResolver interface {
 }
 
 func Records(d store.Domain, hostname string, relay config.Relay) []Record {
+	// The proof goes by the same name as the domain's DKIM selector, so domains added when this was called mailsend keep
+	// the records they have.
 	return []Record{
-		{"TXT", "_mailsend." + d.Name, "mailsend-verify=" + d.VerifyToken, true, "proves you own the domain"},
+		{"TXT", "_" + d.DKIMSelector + "." + d.Name, d.DKIMSelector + "-verify=" + d.VerifyToken, true, "proves you own the domain"},
 		{"TXT", d.DKIMSelector + "._domainkey." + d.Name, "v=DKIM1; k=rsa; p=" + d.DKIMPublic, true, "signs outgoing mail (DKIM)"},
 		{"MX", d.Name, "10 " + hostname, false, "receives mail"},
 		{"TXT", d.Name, relay.SPFRecord(hostname), false, "allows sending (SPF). Merge with any existing SPF record"},

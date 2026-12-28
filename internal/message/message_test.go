@@ -167,7 +167,7 @@ func TestComposeAndSign(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if raw, err = Sign(raw, private, "a.example", "mailsend"); err != nil {
+	if raw, err = Sign(raw, private, "a.example", "copyroom"); err != nil {
 		t.Fatal(err)
 	}
 	p := Parse(raw, "bot@a.example")

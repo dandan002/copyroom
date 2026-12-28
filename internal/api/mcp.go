@@ -14,8 +14,8 @@ import (
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/dandan002/mailsend/internal/secret"
-	"github.com/dandan002/mailsend/internal/store"
+	"github.com/dandan002/copyroom/internal/secret"
+	"github.com/dandan002/copyroom/internal/store"
 )
 
 const (
@@ -155,7 +155,7 @@ func (a *API) mcpServer(signedIn bool) *mcp.Server {
 	if !signedIn {
 		about += mcpSignUp
 	}
-	s := mcp.NewServer(&mcp.Implementation{Name: "mailsend", Title: "Mailsend", Version: "0.1.0"}, &mcp.ServerOptions{Instructions: about, Capabilities: &mcp.ServerCapabilities{}})
+	s := mcp.NewServer(&mcp.Implementation{Name: "copyroom", Title: "Copyroom", Version: "0.1.0"}, &mcp.ServerOptions{Instructions: about, Capabilities: &mcp.ServerCapabilities{}})
 	yes, no := true, false
 	reads := &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: &no}
 	sends := &mcp.ToolAnnotations{DestructiveHint: &no, OpenWorldHint: &yes}

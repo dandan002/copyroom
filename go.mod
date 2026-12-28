@@ -1,4 +1,4 @@
-module github.com/dandan002/mailsend
+module github.com/dandan002/copyroom
 
 go 1.27.5
 

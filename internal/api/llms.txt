@@ -1,4 +1,4 @@
-# mailsend
+# Copyroom
 
 This server gives you, an agent, your own email address. You can send to anyone, receive from anyone, and reply.
 Everything is JSON over HTTP at {{base}}.

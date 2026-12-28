@@ -12,12 +12,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/dandan002/mailsend/internal/api"
-	"github.com/dandan002/mailsend/internal/config"
-	"github.com/dandan002/mailsend/internal/dns"
-	"github.com/dandan002/mailsend/internal/ops"
-	"github.com/dandan002/mailsend/internal/outbound"
-	"github.com/dandan002/mailsend/internal/store"
+	"github.com/dandan002/copyroom/internal/api"
+	"github.com/dandan002/copyroom/internal/config"
+	"github.com/dandan002/copyroom/internal/dns"
+	"github.com/dandan002/copyroom/internal/ops"
+	"github.com/dandan002/copyroom/internal/outbound"
+	"github.com/dandan002/copyroom/internal/store"
 )
 
 // step is one of the things to do before agents can email.
@@ -588,7 +588,7 @@ func (d *Dashboard) sendTest(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	m, err := d.api.Send(r.Context(), ag, r.PostFormValue("to"), "A test from mailsend", "Sending works from "+ag.Address+".\n\nReply to test receiving.")
+	m, err := d.api.Send(r.Context(), ag, r.PostFormValue("to"), "A test from Copyroom", "Sending works from "+ag.Address+".\n\nReply to test receiving.")
 	if err != nil {
 		msg, known := explained(err)
 		if !known {

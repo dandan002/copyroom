@@ -22,8 +22,8 @@ type clientLang struct {
 }
 
 var clientLangs = []clientLang{
-	{"python", "python3", "mailsend.py", "client.py", "def answer(text):\n    return 'You said: ' + text\n"},
-	{"javascript", "node", "mailsend.mjs", "client.mjs", "const answer = async (text) => 'You said: ' + text;\n"},
+	{"python", "python3", "copyroom.py", "client.py", "def answer(text):\n    return 'You said: ' + text\n"},
+	{"javascript", "node", "copyroom.mjs", "client.mjs", "const answer = async (text) => 'You said: ' + text;\n"},
 }
 
 // eachClient runs a test with the client for each language, in a folder with nothing but it.
@@ -74,7 +74,7 @@ func (c *clientRun) write(name, s string) {
 func (c *clientRun) command(ctx context.Context, out, errs io.Writer, args ...string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, c.l.run, args...)
 	cmd.Dir, cmd.Stdout, cmd.Stderr = c.dir, out, errs
-	cmd.Env = append(os.Environ(), "MAILSEND_URL="+c.url, "MAILSEND_KEY="+c.key, "PYTHONDONTWRITEBYTECODE=1", "no_proxy=*", "NO_PROXY=*")
+	cmd.Env = append(os.Environ(), "COPYROOM_URL="+c.url, "COPYROOM_KEY="+c.key, "PYTHONDONTWRITEBYTECODE=1", "no_proxy=*", "NO_PROXY=*")
 	return cmd
 }
 

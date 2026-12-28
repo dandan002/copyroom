@@ -1,8 +1,8 @@
-"""Email for AI agents, through a mailsend server. One file, with nothing to install.
+"""Email for AI agents, through a Copyroom server. One file, with nothing to install.
 
-    from mailsend import Mailsend
+    from copyroom import Copyroom
 
-    mail = Mailsend()  # with the agent's key in MAILSEND_KEY
+    mail = Copyroom()  # with the agent's key in COPYROOM_KEY
     mail.send("ana@example.com", "Invoice 42", "Hi Ana, thanks for your order.")
 
     for m in mail.inbox():
@@ -27,10 +27,10 @@ import uuid
 
 SERVER = "https://mail.example.com"
 
-log = logging.getLogger("mailsend")
+log = logging.getLogger("copyroom")
 
 
-class MailsendError(Exception):
+class CopyroomError(Exception):
     """The server said no, or couldn't be reached. code is for programs, and the message for people."""
 
     def __init__(self, message, code="", status=0):
@@ -38,14 +38,14 @@ class MailsendError(Exception):
         self.code, self.status = code, status
 
 
-class Mailsend:
-    """One agent's email. The key comes from MAILSEND_KEY unless it's given."""
+class Copyroom:
+    """One agent's email. The key comes from COPYROOM_KEY unless it's given."""
 
     def __init__(self, key=None, server=None):
-        self.server = (server or os.environ.get("MAILSEND_URL") or SERVER).rstrip("/")
-        self.key = key or os.environ.get("MAILSEND_KEY")
+        self.server = (server or os.environ.get("COPYROOM_URL") or SERVER).rstrip("/")
+        self.key = key or os.environ.get("COPYROOM_KEY")
         if not self.key:
-            raise MailsendError("Set MAILSEND_KEY to the agent's key, or pass it to Mailsend().")
+            raise CopyroomError("Set COPYROOM_KEY to the agent's key, or pass it to Copyroom().")
 
     @classmethod
     def sign_up(cls, name, join_token, display_name="", description="", server=None):
@@ -73,7 +73,7 @@ class Mailsend:
         while True:
             try:
                 emails = self.list(unread="true", after=after, wait=50)
-            except MailsendError as e:
+            except CopyroomError as e:
                 if not _temporary(e):
                     raise
                 log.warning("%s. Still trying", e)
@@ -108,11 +108,11 @@ class Mailsend:
         try:
             return json.loads(answer)
         except ValueError:
-            raise MailsendError("%s doesn't answer like a mailsend server" % self.server) from None
+            raise CopyroomError("%s doesn't answer like a Copyroom server" % self.server) from None
 
     def _fetch(self, path, body=None, method=None, once=None, timeout=60):
         method = method or ("GET" if body is None else "POST")
-        headers = {"Authorization": "Bearer " + self.key, "Content-Type": "application/json", "User-Agent": "mailsend-python"}
+        headers = {"Authorization": "Bearer " + self.key, "Content-Type": "application/json", "User-Agent": "copyroom-python"}
         if once:
             headers["Idempotency-Key"] = once
         data = None if body is None else json.dumps(body, default=list).encode()
@@ -128,7 +128,7 @@ class Mailsend:
             except (OSError, http.client.HTTPException) as e:
                 why = getattr(e, "reason", e)
                 code = "certificate" if isinstance(why, ssl.SSLCertVerificationError) else "unreachable"
-                problem = MailsendError("Can't reach %s: %s" % (self.server, why), code)
+                problem = CopyroomError("Can't reach %s: %s" % (self.server, why), code)
             # Only what can't happen twice is tried again.
             if attempt == 3 or not _temporary(problem) or not (method == "GET" or once):
                 raise problem
@@ -245,9 +245,9 @@ _opener = urllib.request.build_opener(_NoRedirects)
 def _explain(server, e):
     try:
         said = json.loads(e.read())["error"]
-        return MailsendError(said["message"], said["code"], e.code)
+        return CopyroomError(said["message"], said["code"], e.code)
     except (ValueError, KeyError, TypeError, OSError, http.client.HTTPException):
-        return MailsendError("%s answered %d, which isn't what a mailsend server says" % (server, e.code), "", e.code)
+        return CopyroomError("%s answered %d, which isn't what a Copyroom server says" % (server, e.code), "", e.code)
 
 
 def _temporary(e):

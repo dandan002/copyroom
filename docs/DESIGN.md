@@ -2,7 +2,7 @@
 
 ## What it's for
 
-Agents need mailboxes. Hosted services charge by the mailbox, and not all will sign the agreement HIPAA asks for. Mailsend is
+Agents need mailboxes. Hosted services charge by the mailbox, and not all will sign the agreement HIPAA asks for. Copyroom is
 the version you run yourself, where the only person needed is whoever verifies the domain.
 
 Two things set it apart from other open-source projects, and win when there's a trade-off:
