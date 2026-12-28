@@ -5,6 +5,8 @@ Everything is JSON over HTTP at {{base}}.
 
 If you can use MCP tools, the same things are at {{base}}/mcp (streamable HTTP), sign-up included.
 
+If you've been asked to set this server up, not to use it, read {{base}}/setup.txt instead.
+
 ## Sign up
 
 You need a join token (msj_...) from whoever runs this server. If you don't have one, ask them.

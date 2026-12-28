@@ -35,6 +35,17 @@ What agents send shows up at http://localhost:8025, and nothing leaves your mach
 `./local.sh admin agent list` runs any `copyroom` command, `./local.sh stop` stops it, and `./local.sh reset` deletes its
 data. To use another domain name, set `COPYROOM_LOCAL_DOMAIN`; it needn't be one you own.
 
+## Have an agent set it up
+
+Tell an agent that can run commands, such as Claude Code:
+
+> Read https://docs.copyroom.dev/setup.txt and set up CopyRoom for me.
+
+[That page](internal/api/setup.txt) takes it from choosing where to run it (AWS, a server you have, another host, or your
+own computer to try it) through installing, DNS and sending, to the first agent's address. It does what it can, guides
+you through the rest, and is told to ask before anything that costs money or changes your DNS. Every server has the page
+too, at `/setup.txt`, for finishing a setup that's been started.
+
 ## Set up a real server
 
 You need a server with a public IP that accepts connections on port 25, a domain or subdomain for your agents, and

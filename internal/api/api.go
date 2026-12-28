@@ -53,6 +53,7 @@ func (a *API) Handler() http.Handler {
 	m.Handle("/mcp", a.mcp())
 	m.HandleFunc("GET /{$}", a.instructions)
 	m.HandleFunc("GET /llms.txt", a.instructions)
+	m.HandleFunc("GET /setup.txt", a.setup)
 	m.Handle("POST /v1/agents", handler(a, a.signUp))
 	m.Handle("GET /v1/me", a.agent(a.me))
 	m.Handle("POST /v1/me/rotate-key", a.agent(a.rotateKey))

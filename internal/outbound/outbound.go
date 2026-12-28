@@ -55,6 +55,19 @@ func Check(ctx context.Context, hostname string, relay config.Relay) error {
 	return nil
 }
 
+// Explain is what Check found, in plain words.
+func Explain(err error) string {
+	switch s := err.Error(); {
+	case strings.Contains(s, "signing in to the relay"):
+		return "Wrong username or password."
+	case strings.Contains(s, "starting TLS"), strings.Contains(s, "x509"), strings.Contains(s, "tls:"):
+		return "Couldn't connect securely. Check that the encryption matches the port."
+	case strings.Contains(s, "no such host"):
+		return "Server not found."
+	}
+	return "Couldn't connect. Check the server, port and firewall."
+}
+
 // Wake says there's something new to send, rather than waiting for the next look.
 func (s *Sender) Wake() {
 	select {

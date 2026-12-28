@@ -6,7 +6,11 @@
 cd copyroom
 ./local.sh`}}
 <p>It prints a link to the dashboard, and a sentence to give an agent on the same computer. What agents send shows up at <code>http://localhost:8025</code>. Nothing leaves your computer.</p></section>
-<section><h2 id="server">Set up a server</h2>
+<section><h2 id="agent">Have an agent set it up</h2>
+<p>Tell an agent that can run commands, such as Claude Code:</p>
+{{template "sample" "Read https://docs.copyroom.dev/setup.txt and set up CopyRoom for me."}}
+<p>It asks what you need, then takes you through it: trying it on your computer, or a real server on AWS, on one you have, or at another host. It does what it can itself and tells you what's left. It's told to ask before anything that costs money or changes your DNS, and to keep passwords out of the chat.</p></section>
+<section><h2 id="server">Set up a server yourself</h2>
 <p>You need a server with a public IP address that can receive on port 25, a domain, and usually an account with a <a href="#sending">sending service</a>.</p>
 <ol class="list panel steps guide">
 <li class="now"><span class="n" aria-hidden="true">1</span><div class="main"><h3>Point a name at it</h3><p>Add an A record, such as <code>mail.acme.com</code>, with the server's IP address. Do this first: the server needs it to get a certificate.</p></div></li>
