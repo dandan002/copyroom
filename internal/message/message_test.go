@@ -2,6 +2,7 @@ package message
 
 import (
 	"bytes"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -185,5 +186,43 @@ func TestComposeAndSign(t *testing.T) {
 	v, err := dkim.VerifyWithOptions(bytes.NewReader(raw), &dkim.VerifyOptions{LookupTXT: func(string) ([]string, error) { return []string{"v=DKIM1; k=rsa; p=" + public}, nil }})
 	if err != nil || len(v) != 1 || v[0].Err != nil {
 		t.Errorf("signature: %+v %v", v, err)
+	}
+}
+
+// nested is an email of parts within parts, this many deep.
+func nested(levels int, inside string) []byte {
+	var b strings.Builder
+	b.WriteString("From: ana@x.example\r\n")
+	for i := range levels {
+		fmt.Fprintf(&b, "Content-Type: multipart/mixed; boundary=b%d\r\n\r\n--b%d\r\n", i, i)
+	}
+	b.WriteString("Content-Type: text/plain\r\n\r\n" + inside)
+	for i := levels - 1; i >= 0; i-- {
+		fmt.Fprintf(&b, "\r\n--b%d--\r\n", i)
+	}
+	return []byte(b.String())
+}
+
+func TestParseNested(t *testing.T) {
+	if p := Parse(nested(20, "hello"), "ana@x.example"); strings.TrimSpace(p.Text) != "hello" {
+		t.Errorf("20 deep: got %q", p.Text)
+	}
+	if p := Parse(nested(21, "hello"), "ana@x.example"); p.Text != "" || p.From.Address != "ana@x.example" {
+		t.Errorf("21 deep: got %q from %q", p.Text, p.From.Address)
+	}
+	// What comes after something too deep is still read.
+	deep := bytes.TrimPrefix(nested(30, "deep"), []byte("From: ana@x.example\r\n"))
+	raw := append([]byte("From: ana@x.example\r\nContent-Type: multipart/mixed; boundary=top\r\n\r\n--top\r\n"), deep...)
+	raw = append(raw, "\r\n--top\r\nContent-Type: text/plain\r\n\r\nafter\r\n--top--\r\n"...)
+	if p := Parse(raw, "ana@x.example"); strings.TrimSpace(p.Text) != "after" {
+		t.Errorf("beside something deep: got %q", p.Text)
+	}
+	// This took over half a minute when every level was read.
+	done := make(chan struct{})
+	go func() { defer close(done); Parse(nested(15000, "hello"), "ana@x.example") }()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Error("15,000 deep takes too long")
 	}
 }
