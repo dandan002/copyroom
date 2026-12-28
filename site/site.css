@@ -8,9 +8,8 @@
   --muted: light-dark(#5c6068, #9fa3ab);
   --line: color-mix(in srgb, var(--ink) 10%, transparent);
   --wash: color-mix(in srgb, var(--ink) 5%, transparent);
-  --blue: light-dark(#2b62cc, #8cb1ff);
-  --red: light-dark(#b23530, #f79d96);
-  --out: light-dark(#8b909a, #747982);
+  /* The dashboard keeps blue for what you can press. Here there is only ink and grey. */
+  --out-bar: light-dark(#b4b8c0, #5d6169);
   --sans: Sans, system-ui, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --glass: light-dark(rgb(255 255 255 / .72), rgb(36 37 41 / .72));
@@ -19,11 +18,6 @@
   --rim: light-dark(#fff, rgb(255 255 255 / .2));
   --edge: light-dark(rgb(20 24 34 / .1), rgb(0 0 0 / .5));
   --shade: light-dark(rgb(20 24 34 / .12), rgb(0 0 0 / .5));
-  /* Airmail paper, for the two envelopes. The stripes are the ones on the icon. */
-  --paper: light-dark(#dfe7f6, #18202f);
-  --stripe-red: light-dark(#d4373d, #b9444a);
-  --stripe-blue: light-dark(#1f5fd0, #3f6fc4);
-  --stripe-gap: light-dark(#fff, #0d0e10);
   --outer: 24px; --inner: 18px; --corner: 12px;
   --quick: 130ms; --move: 220ms; --out-soft: cubic-bezier(.22, 1, .36, 1);
 }
@@ -38,10 +32,10 @@ h2 { font-size: clamp(30px, 3.9vw, 48px); line-height: 1.06; font-weight: 600; l
 h3 { font-size: 20px; line-height: 26px; font-weight: 600; letter-spacing: -.015em }
 b { font-weight: 500 }
 code, pre { font-family: var(--mono) } pre { white-space: pre; overflow-x: auto; scrollbar-width: thin } code { font-size: .9em; overflow-wrap: anywhere }
-a { color: var(--blue); text-decoration: none } a:hover { text-decoration: underline; text-underline-offset: 3px }
-::selection { background: color-mix(in srgb, var(--blue) 24%, transparent) }
-:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 8px }
-.icon { width: 20px; height: 20px; flex: none; fill: currentColor } .icon.small { width: 16px; height: 16px } .mark { width: 24px; height: 18px; flex: none }
+a { color: inherit; text-decoration: none } a:hover { text-decoration: underline; text-underline-offset: 3px }
+::selection { background: color-mix(in srgb, var(--ink) 18%, transparent) }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 8px }
+.icon { width: 20px; height: 20px; flex: none; fill: currentColor } .icon.small { width: 16px; height: 16px } .mark { width: 22px; height: 22px; flex: none }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
 .skip { position: absolute; left: -999px; z-index: 9; padding: 8px 12px; background: var(--capsule) } .skip:focus { left: 12px; top: 12px }
 
@@ -64,40 +58,36 @@ button, .button { display: inline-flex; align-items: center; justify-content: ce
 
 /* The first screen */
 .hero { padding-top: clamp(48px, 7vw, 96px) !important }
-.pitch { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: 32px 64px; align-items: end } .pitch p { color: var(--muted); font-size: 18px; line-height: 28px; text-wrap: pretty }
-.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px }
+.pitch { max-width: 860px; margin-inline: auto; text-align: center } .pitch p { max-width: 60ch; margin: 24px auto 0; color: var(--muted); font-size: 18px; line-height: 28px; text-wrap: balance }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px } .pitch .actions { justify-content: center }
 
-.envelope { position: relative; padding: 14px; border-radius: 32px; background: repeating-linear-gradient(-55deg, var(--stripe-red) 0 22px, var(--stripe-gap) 22px 44px, var(--stripe-blue) 44px 66px, var(--stripe-gap) 66px 88px) }
-.envelope > .sheet { border-radius: 20px; background: var(--paper) }
-.stage { margin-top: clamp(40px, 5vw, 64px) } .stage .sheet { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 20px; padding: 20px }
-
-/* The agent, and the mail it gets: drawn as the dashboard draws them. */
-.talk { display: flex; flex-direction: column; gap: 12px; padding: 20px; font-size: 14px; line-height: 21px } .talk h3 { display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0; color: var(--muted) }
-.said { align-self: end; padding: 10px 14px; border-radius: 16px 16px 4px; background: var(--ink); color: var(--bg); overflow-wrap: anywhere } .did { display: grid; gap: 2px; color: var(--muted) } .did b { color: var(--ink) } .did code { font-size: 12.5px; color: var(--ink) }
-.did.ok { padding: 14px; border-radius: 16px; background: var(--wash) } .did.ok b { font-size: 16px; overflow-wrap: anywhere }
-
-.app { padding: 6px; overflow: hidden } .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 12px 14px } .bar h3 { font-size: 20px }
-.tabs { position: relative; display: inline-flex; max-width: 100%; padding: 3px; border-radius: var(--corner); background: var(--wash); overflow-x: auto; scrollbar-width: none } .tabs > * { flex: none; min-height: 34px; padding: 0 12px; border-radius: 9px; background: none; box-shadow: none; color: var(--muted); font-size: 14px; display: inline-flex; align-items: center; font-weight: 500 } .tabs > :hover { color: var(--ink) } .tabs > :is([aria-selected=true], .on) { background: var(--capsule); color: var(--ink); box-shadow: 0 0 0 .5px var(--edge), 0 3px 10px -5px var(--shade) }
-.mail li { display: grid; grid-template-columns: 16px minmax(0, 13fr) minmax(0, 20fr) 80px 40px; align-items: center; gap: 12px; padding: 9px 12px; border-radius: var(--inner); font-size: 14px; line-height: 22px } .mail :is(b, span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .mail .icon { color: var(--muted) } .mail i { font-style: normal; color: var(--muted); font-size: 13px; text-align: right; white-space: nowrap } .mail .bad :is(.icon, i:first-of-type) { color: var(--red) }
-.mail .new { animation: land 1.8s var(--out-soft) } @keyframes land { from { opacity: 0; background: color-mix(in srgb, var(--blue) 14%, transparent); transform: translateY(6px) } 22% { opacity: 1; background: color-mix(in srgb, var(--blue) 10%, transparent); transform: none } to { background: transparent } }
-.note { margin-top: 12px; color: var(--muted); font-size: 13px; line-height: 18px }
+.stage { margin-top: clamp(40px, 5vw, 64px) }
+.window { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 12px; padding: 12px; border-radius: 28px; background: light-dark(#e6e8ec, #141518); box-shadow: 0 0 0 .5px var(--edge), 0 40px 80px -48px light-dark(rgb(20 24 34 / .45), #000) }
+.side, .app { border-radius: 18px; background: var(--pane) } .side { display: flex; flex-direction: column; padding: 6px } .side .brand { font-size: 16px } .side li { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; border-radius: 13px; color: var(--muted); font-size: 14px; font-weight: 500 } .side .here { background: light-dark(#eff0f3, #2a2b2f); color: var(--ink) } .side .apart { margin-top: 16px } .side p { margin-top: auto; padding: 12px; color: var(--muted); font-size: 13px; line-height: 18px }
+.app { padding: 18px clamp(12px, 3vw, 40px) 24px } .app h3 { font-size: 22px; line-height: 32px } .app h4 { margin: 20px 0 8px; font-size: 14px; line-height: 20px; font-weight: 500 } .app .card { border-radius: 16px; box-shadow: inset 0 0 0 1px var(--line) } .app h3 + .card { margin-top: 12px; padding: 16px 18px 12px } .app h4 + .card { padding: 5px }
+.figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px } .figures dt { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; line-height: 18px } .figures dd { font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -.02em } .key { width: 7px; height: 7px; border-radius: 50%; background: var(--ink) } .key.sent { background: var(--out-bar) }
+.bars { display: flex; height: 116px; margin-top: 16px; border-bottom: 1px solid var(--line) } .bars i { flex: 1; display: flex; align-items: end; justify-content: center; gap: 2px } .bars i::before, .bars i::after { content: ""; width: min(28%, 12px); height: var(--in); border-radius: 3px 3px 0 0; background: var(--ink) } .bars i::after { height: var(--out); background: var(--out-bar) } .ends { display: flex; justify-content: space-between; margin-top: 8px; color: var(--muted); font-size: 12px; line-height: 16px }
+.tabs { position: relative; display: inline-flex; max-width: 100%; padding: 3px; border-radius: var(--corner); background: var(--wash); overflow-x: auto; scrollbar-width: none } .tabs > * { flex: none; min-height: 40px; padding: 0 14px; border-radius: 9px; background: none; box-shadow: none; color: var(--muted); font-size: 14px } .tabs > :hover { color: var(--ink) } .tabs > [aria-selected=true] { background: var(--capsule); color: var(--ink); box-shadow: 0 0 0 .5px var(--edge), 0 3px 10px -5px var(--shade) }
+.mail li { display: grid; grid-template-columns: 16px minmax(0, 13fr) minmax(0, 20fr) 80px 40px; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 11px; font-size: 14px; line-height: 22px } .mail :is(b, span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .mail .icon { color: var(--muted) } .mail i { font-style: normal; color: var(--muted); font-size: 13px; text-align: right; white-space: nowrap }
+.mail .new { animation: land 1.4s var(--out-soft) } @keyframes land { from { opacity: 0; background: var(--line); transform: translateY(6px) } 30% { opacity: 1; background: var(--wash); transform: none } to { background: transparent } }
+.note { margin-top: 14px; color: var(--muted); font-size: 13px; line-height: 18px; text-align: center }
 
 /* What it stands on */
 .facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 40px; border-top: 1px solid var(--line) } .facts > div { padding: 20px 24px 0 0 } .facts dt { font-weight: 500 } .facts dd { color: var(--muted); font-size: 15px; line-height: 22px }
 
 /* Ways in */
 .ways { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px 64px; align-items: start }
-.steps { display: grid; gap: 24px; margin-top: 40px } .steps li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px } .steps .icon { margin-top: 3px; color: var(--blue) } .steps p { color: var(--muted) }
-.try .tabs { margin: 6px } .way { padding: 14px 20px 20px } .way > p { color: var(--muted); font-size: 15px; line-height: 23px } .way > p + .code, .way > .code + p { margin-top: 12px }
+.steps { display: grid; gap: 24px; margin-top: 40px } .steps li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px } .steps .icon { margin-top: 3px } .steps p { color: var(--muted) }
+.try .tabs { margin: 6px; max-width: calc(100% - 12px) } .way { padding: 14px 20px 20px } .way > p { color: var(--muted); font-size: 15px; line-height: 23px } .way > p + .code, .way > .code + p { margin-top: 12px }
 .code { position: relative; border-radius: var(--corner); background: var(--wash) } .code pre { margin-right: 48px; padding: 16px 4px 16px 16px; font-size: 13.5px; line-height: 22px } .code.wrap pre { white-space: pre-wrap; overflow-wrap: anywhere }
-.copy { position: absolute; top: 7px; right: 7px; width: 40px; min-height: 40px; padding: 0; border-radius: 9px; background: none; box-shadow: none; color: var(--muted) } .copy:hover { color: var(--ink); background: var(--wash) } .copy .then { display: none } .copied .now { display: none } .copied .then { display: block; color: var(--blue) }
+.copy { position: absolute; top: 7px; right: 7px; width: 40px; min-height: 40px; padding: 0; border-radius: 9px; background: none; box-shadow: none; color: var(--muted) } .copy:hover { color: var(--ink); background: var(--wash) } .copy .then { display: none } .copied .now { display: none } .copied .then { display: block; color: var(--ink) }
 .comment { color: var(--muted) }
 
 /* What mail needs before an agent can live on it */
 .grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; margin-top: 48px } .grid > li { display: flex; flex-direction: column; grid-column: span 4; padding: 24px; overflow: hidden } .grid > .big { grid-column: span 7 } .grid > .mid { grid-column: span 5 }
 .grid h3 + p { margin-top: 8px; color: var(--muted); font-size: 15px; line-height: 23px; max-width: 52ch } .show { margin-top: auto; padding-top: 24px }
 .bubbles { display: grid; gap: 8px; font-size: 14px; line-height: 21px } .bubbles p { max-width: 82%; padding: 10px 14px; border-radius: 16px 16px 16px 4px; background: var(--wash) } .bubbles .mine { justify-self: end; border-radius: 16px 16px 4px; background: var(--ink); color: var(--bg) } .bubbles small { color: var(--muted); font-size: 13px }
-.kv > div { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 14px; line-height: 20px } .kv dt { color: var(--muted) } .kv dd { display: inline-flex; align-items: center; gap: 6px; font-weight: 500 } .kv .bad { color: var(--red) }
+.kv > div { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 14px; line-height: 20px } .kv dt { color: var(--muted) } .kv dd { display: inline-flex; align-items: center; gap: 6px; font-weight: 500 }
 .big-number { font-size: 56px; line-height: 56px; font-weight: 600; letter-spacing: -.045em } .big-number + p { color: var(--muted); font-size: 14px; line-height: 20px }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px }
 
@@ -106,9 +96,9 @@ button, .button { display: inline-flex; align-items: center; justify-content: ce
 .end { display: grid; gap: 8px } .end li { padding: 13px 16px; border-radius: 16px; font-size: 15px; line-height: 22px } .end small { display: block; color: var(--muted); font-size: 13px; line-height: 18px } .arrows { display: grid; justify-items: center; gap: 12px; color: var(--muted) } .arrows .icon { width: 24px; height: 24px }
 .box { padding: 10px } .box > p { padding: 8px 10px 14px; font-weight: 500 } .box ul { display: grid; grid-template-columns: 1fr 1fr; gap: 8px } .box li { padding: 14px; border-radius: 14px; background: var(--wash); font-size: 15px; line-height: 22px } .box small { display: block; color: var(--muted); font-size: 13px; line-height: 18px } .box .all { grid-column: 1 / -1 }
 
-/* Running it: the other envelope */
-.post { padding: clamp(24px, 4vw, 56px); display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 32px 64px; align-items: center } .post .lede { color: color-mix(in srgb, var(--ink) 78%, var(--paper)) }
-.post .try { background: var(--pane) }
+/* Running it: ink all over, whichever the theme */
+.post { color-scheme: dark; --ink: #eeeff1; --bg: #0d0e10; color: var(--ink); background: light-dark(#17181b, #17181b); border-radius: 32px; padding: clamp(24px, 4.5vw, 64px); display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 32px 64px; align-items: center }
+.post .try { background: #222327 }
 
 /* Questions */
 .asked { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 32px 64px; align-items: start } .asked .panel { padding: 6px } details { border-radius: var(--inner) } details:hover { background: var(--wash) } summary { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 14px 16px; font-weight: 500; cursor: pointer; list-style: none } summary::-webkit-details-marker { display: none } summary .icon { color: var(--muted); transition: rotate var(--move) var(--out-soft) } [open] > summary .icon { rotate: 90deg } details p { padding: 0 48px 18px 16px; color: var(--muted); max-width: 68ch }
@@ -116,17 +106,17 @@ button, .button { display: inline-flex; align-items: center; justify-content: ce
 footer { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; padding-block: 32px 40px; margin-top: clamp(80px, 10vw, 144px) !important; border-top: 1px solid var(--line); color: var(--muted); font-size: 15px } footer .brand { padding: 0; margin-right: auto } footer a:not(.brand) { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted) } footer p { flex-basis: 100%; font-size: 14px; line-height: 20px }
 
 @media (max-width: 980px) {
-  .pitch, .ways, .post, .asked { grid-template-columns: minmax(0, 1fr) } .stage .sheet { grid-template-columns: minmax(0, 1fr) }
+  .ways, .post, .asked { grid-template-columns: minmax(0, 1fr) }
   .grid > li { grid-column: span 6 } .grid > :is(.big, .mid) { grid-column: 1 / -1 }
   .route { grid-template-columns: minmax(0, 1fr); gap: 16px } .arrows { grid-auto-flow: column; justify-content: center } .arrows .icon { rotate: 90deg } .end { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)) }
   .facts { grid-template-columns: 1fr 1fr } .steps { margin-top: 28px }
 }
-@media (max-width: 760px) { .nav nav { display: none } .nav .source { margin-left: auto } }
+@media (max-width: 760px) { .nav nav { display: none } .nav .source { margin-left: auto } .window { grid-template-columns: minmax(0, 1fr) } .side { display: none } }
 @media (max-width: 600px) {
-  .wide { width: calc(100% - 32px) } .envelope { margin-inline: -8px; padding: 10px; border-radius: 28px } .stage .sheet { padding: 10px; gap: 10px } .post { padding: 28px 12px 12px } .post > div:first-child { padding-inline: 8px }
+  .wide { width: calc(100% - 32px) } .window { padding: 6px; border-radius: 24px } .app { padding: 14px 10px 10px } .app :is(h3, h4) { padding-left: 8px } .post { padding: 28px 12px 12px; border-radius: 24px } .post > div:first-child { padding-inline: 8px }
   .nav .source span { display: none } .actions > * { flex: 1 }
   .mail li { grid-template-columns: 16px minmax(0, 1fr) auto; gap: 0 12px } .mail b { grid-area: 1 / 2 } .mail i:last-child { grid-area: 1 / 3 } .mail span { grid-area: 2 / 2 } .mail i:first-of-type { grid-area: 2 / 3 }
-  .grid > li { grid-column: 1 / -1; padding: 20px } .grid { gap: 12px } .code pre { font-size: 13px } :is(.box ul, .end) { grid-template-columns: minmax(0, 1fr) } .bar .tabs { display: none } details p { padding-right: 16px } .way { padding: 12px 14px 14px }
+  .grid > li { grid-column: 1 / -1; padding: 20px } .grid { gap: 12px } .code pre { font-size: 13px } :is(.box ul, .end) { grid-template-columns: minmax(0, 1fr) } details p { padding-right: 16px } .way { padding: 12px 14px 14px }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto } .mail .new { animation: none } * { transition: none !important } }
 @media (prefers-reduced-transparency: reduce) { :root { --glass: var(--pane) } }
