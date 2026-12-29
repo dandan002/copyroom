@@ -163,6 +163,13 @@ func Provider(servers []string) (name, url string) {
 		{".azure-dns.", "Azure DNS", "https://portal.azure.com"},
 		{".hetzner.", "Hetzner", ""},
 		{".ovh.net", "OVH", ""},
+		{".dnsimple.com", "DNSimple", "https://dnsimple.com/dashboard"},
+		{".linode.com", "Linode", "https://cloud.linode.com/domains"},
+		{".name.com", "Name.com", "https://www.name.com/account/domain"},
+		{".dns-parking.com", "Hostinger", "https://hpanel.hostinger.com/domains"},
+		{".wixdns.net", "Wix", "https://manage.wix.com/account/domains"},
+		{".ui-dns.", "IONOS", ""},
+		{".nsone.net", "NS1 or Netlify", ""},
 	} {
 		for _, s := range servers {
 			if strings.Contains(strings.ToLower(s), p.in) {

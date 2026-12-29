@@ -69,6 +69,11 @@ agent ──HTTPS──▶ API ─▶ write, sign ─▶ outbox ─────�
   the command line, which is how the first person proves the server is theirs. Passwords
   are limited to ten tries from each address, counted before they're checked. Emails are written by strangers, so their
   HTML is shown in a frame that can't run scripts or load anything, so opening one tells its sender nothing.
+- **Adding DNS records.** The name servers say who runs a domain's DNS. Where that provider has an API, CopyRoom adds the
+  records with a token that's used for one request from the dashboard or command line and never stored: it could change
+  the whole domain, and is needed once. It writes only its own names, adds to an SPF record that's there, and leaves an MX
+  record alone, since replacing one would move someone's mail. A name that gets mail already is questioned before it's
+  added.
 - **DNS checks** ask the domain's own name servers first. Others may remember for half an hour that a record wasn't there.
   Verified domains are checked again every hour. Getting no answer never counts as a missing record.
 - **When things overlap.** Workers can crash, or be so slow that another takes over. `spec/` models what happens then in

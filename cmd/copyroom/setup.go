@@ -54,7 +54,7 @@ func (a *admin) sendingSet(ctx context.Context, args []string) error {
 	}
 	if args[0] != "direct" {
 		var err error
-		if a.options.Pass, err = readSecret(); err != nil {
+		if a.options.Pass, err = readSecret("Password"); err != nil {
 			return err
 		}
 	}
@@ -85,16 +85,18 @@ func through(r config.Relay) string {
 	return relay.ServiceName(r)
 }
 
+var stdin = bufio.NewReader(io.LimitReader(os.Stdin, 64<<10))
+
 // readSecret takes a password from standard input, never from an argument, where other programs and the shell's history
 // would see it.
-func readSecret() (string, error) {
+func readSecret(what string) (string, error) {
 	if in := int(os.Stdin.Fd()); term.IsTerminal(in) {
-		fmt.Fprint(os.Stderr, "Password (it won't show): ")
+		fmt.Fprint(os.Stderr, what+" (it won't show): ")
 		b, err := term.ReadPassword(in)
 		fmt.Fprintln(os.Stderr)
 		return strings.TrimSpace(string(b)), err
 	}
-	line, err := bufio.NewReader(io.LimitReader(os.Stdin, 64<<10)).ReadString('\n')
+	line, err := stdin.ReadString('\n')
 	if err != nil && err != io.EOF {
 		return "", err
 	}

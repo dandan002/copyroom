@@ -58,8 +58,10 @@ type Dashboard struct {
 	sender  *outbound.Sender
 	passed  passed
 	log     *slog.Logger
-	pages   map[string]*template.Template
-	assets  map[string]asset
+	// Web is for talking to DNS providers and sending services.
+	Web    *http.Client
+	pages  map[string]*template.Template
+	assets map[string]asset
 	// tries slows down guessing the password. Counting each address by itself keeps a stranger from locking out whoever
 	// runs the server.
 	tries limit.Window[netip.Prefix]
@@ -72,7 +74,7 @@ type asset struct {
 }
 
 func New(cfg config.Config, org string, sending *relay.Source, st *store.Store, box *secret.Box, a *api.API, resolver Resolver, sender *outbound.Sender, log *slog.Logger) *Dashboard {
-	d := &Dashboard{cfg: cfg, org: org, sending: sending, store: st, box: box, api: a, dns: resolver, sender: sender, log: log, pages: map[string]*template.Template{}, assets: map[string]asset{}, tries: limit.Window[netip.Prefix]{Max: 10, For: 15 * time.Minute}}
+	d := &Dashboard{cfg: cfg, org: org, sending: sending, store: st, box: box, api: a, dns: resolver, sender: sender, log: log, Web: dns.NewClient(), pages: map[string]*template.Template{}, assets: map[string]asset{}, tries: limit.Window[netip.Prefix]{Max: 10, For: 15 * time.Minute}}
 	files, _ := fs.Glob(staticFiles, "static/*")
 	// The styles last, since they name other files, whose addresses change with their content.
 	css := slices.IndexFunc(files, func(f string) bool { return path.Ext(f) == ".css" })
@@ -146,7 +148,7 @@ func (d *Dashboard) Handler(next http.Handler) http.Handler {
 	in("GET /dashboard/domains/{id}/records", d.domainRecords)
 	in("GET /dashboard/domains/{id}/zone", d.zoneFile)
 	in("POST /dashboard/domains/{id}/delete", d.deleteDomain)
-	in("POST /dashboard/domains/{id}/skip-dns", d.skipDNS)
+	in("POST /dashboard/domains/{id}/connect", d.connectDomain)
 	in("GET /dashboard/webhooks", d.webhooks)
 	in("POST /dashboard/webhooks", d.addWebhook)
 	in("GET /dashboard/webhooks/{id}", d.webhook)
@@ -217,7 +219,7 @@ type view struct {
 
 // notes are what a page can be asked to say with ?ok=, so an address can't put words in it.
 var notes = map[string]string{
-	"dns-skipped":     "DNS skipped",
+	"records-added":   "Records added. Verifying them can take a few minutes.",
 	"domain-deleted":  "Domain removed",
 	"revoked":         "Invite revoked",
 	"suspended":       "Agent stopped",

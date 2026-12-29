@@ -21,7 +21,8 @@
 <li><div class="main"><b><code>copyroom dashboard</code></b><p>Make a link that signs you in, once</p></div></li>
 <li><div class="main"><b><code>copyroom setup</code></b><p>Show what's set up and what to do next. Add <code>--json</code> for a program</p></div></li>
 <li><div class="main"><b><code>copyroom domain add &lt;domain&gt;</code></b><p>Add a domain and show its DNS records</p></div></li>
-<li><div class="main"><b><code>copyroom domain check &lt;domain&gt;</code></b><p>Look the records up now. This and <code>domain add</code> take <code>--json</code></p></div></li>
+<li><div class="main"><b><code>copyroom domain connect &lt;domain&gt;</code></b><p>Add the records at Cloudflare, Vercel, DigitalOcean or Porkbun. It asks for an API token, which isn't kept</p></div></li>
+<li><div class="main"><b><code>copyroom domain check &lt;domain&gt;</code></b><p>Look the records up now. This, <code>domain add</code> and <code>domain connect</code> take <code>--json</code></p></div></li>
 <li><div class="main"><b><code>copyroom domain list</code></b><p>List domains</p></div></li>
 <li><div class="main"><b><code>copyroom domain catch-all &lt;domain&gt; &lt;name&gt;</code></b><p>Send mail for unused addresses to one agent, or to <code>none</code></p></div></li>
 <li><div class="main"><b><code>copyroom sending set &lt;service&gt;</code></b><p>Send through <code>ses</code>, <code>resend</code>, <code>postmark</code>, <code>sendgrid</code>, <code>mailgun</code>, <code>other</code>, or <code>direct</code> for this server itself. It asks for the password, and tries the connection first</p></div></li>

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"net"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -58,13 +59,20 @@ type MXResolver interface {
 func Records(d store.Domain, hostname string, relay config.Relay) []Record {
 	// The proof goes by the same name as the domain's DKIM selector, so domains added when this was called mailsend keep
 	// the records they have.
-	return []Record{
+	all := []Record{
 		{"TXT", "_" + d.DKIMSelector + "." + d.Name, d.DKIMSelector + "-verify=" + d.VerifyToken, true, "proves you own the domain"},
 		{"TXT", d.DKIMSelector + "._domainkey." + d.Name, "v=DKIM1; k=rsa; p=" + d.DKIMPublic, true, "signs outgoing mail (DKIM)"},
 		{"MX", d.Name, "10 " + hostname, false, "receives mail"},
 		{"TXT", d.Name, relay.SPFRecord(hostname), false, "allows sending (SPF). Merge with any existing SPF record"},
 		{"TXT", "_dmarc." + d.Name, "v=DMARC1; p=none", false, "sets the policy for mail that fails checks (DMARC)"},
 	}
+	if hostname != "localhost" {
+		return all
+	}
+	// Nobody else can reach a server without a public name, so there's no mail for it to get, and none it sends by itself.
+	return slices.DeleteFunc(all, func(r Record) bool {
+		return r.Type == "MX" || strings.HasPrefix(r.Value, "v=spf1") && !strings.Contains(r.Value, "include:")
+	})
 }
 
 // CheckAll looks every record up. The domain is verified when all the required ones are there.
@@ -98,10 +106,7 @@ func lookup(ctx context.Context, r MXResolver, rec Record, hostname string) Chec
 		}
 	} else {
 		// A name can hold TXT records for other things, so only the same kind counts as this one gone wrong.
-		kind := strings.FieldsFunc(rec.Value, func(r rune) bool { return r == ' ' || r == ';' })[0]
-		if !strings.HasPrefix(kind, "v=") {
-			kind, _, _ = strings.Cut(kind, "=")
-		}
+		kind := use(rec.Value)
 		txts, err := r.LookupTXT(ctx, rec.Name)
 		c.Asked = answered(err)
 		for _, t := range txts {
