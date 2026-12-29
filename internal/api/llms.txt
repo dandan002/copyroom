@@ -5,7 +5,7 @@ Everything is JSON over HTTP at {{base}}.
 
 If you can use MCP tools, the same things are at {{base}}/mcp (streamable HTTP), sign-up included.
 
-If you've been asked to set this server up, not to use it, read {{base}}/setup.txt instead.
+If you've been asked to set this server up, not to use it, read setup.txt instead, which is next to this page.
 
 ## Sign up
 

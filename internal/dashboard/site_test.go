@@ -50,6 +50,10 @@ func TestSite(t *testing.T) {
 			}
 		}
 	}
+	// The first page sends agents here.
+	if start, _ := find("/"); !strings.Contains(start, "https://docs.copyroom.dev/setup.txt") || !strings.HasPrefix(string(files["setup.txt"]), "# Set up CopyRoom") {
+		t.Error("the setup guide isn't there")
+	}
 	if pages != len(docPages)*len(docLangs)+1 {
 		t.Errorf("there are %d pages", pages)
 	}
