@@ -129,12 +129,22 @@ func (s *session) Rcpt(to string, _ *smtp.RcptOptions) error {
 	}
 	d := s.to[a.ID]
 	if d == nil {
+		if full, err := s.store.Full(ctx, a.ID, s.cfg.MaxStoredBytes); err != nil {
+			s.log.Error("adding up what an agent has stored", "err", err)
+			return tryLater
+		} else if full {
+			s.log.Warn("turned mail away, as the agent's storage is full", "agent", a.ID)
+			return noRoom
+		}
 		d = &delivery{agent: a}
 		s.to[a.ID] = d
 	}
 	d.to = append(d.to, strings.ToLower(to))
 	return nil
 }
+
+// The sender tries again for a few days, in case there's room by then.
+var noRoom = &smtp.SMTPError{Code: 452, EnhancedCode: smtp.EnhancedCode{4, 2, 2}, Message: "Mailbox full, please try again later"}
 
 var tryLater = &smtp.SMTPError{Code: 451, EnhancedCode: smtp.EnhancedCode{4, 3, 0}, Message: "Temporary trouble, please try again"}
 
@@ -168,9 +178,13 @@ func (s *session) Data(r io.Reader) error {
 	raw = append([]byte(trace), raw...)
 	var in []store.Inbound
 	for _, d := range s.to {
-		in = append(in, store.Inbound{Agent: d.agent, DeliveredTo: d.to, Parsed: p, Auth: v.Auth, Raw: raw})
+		in = append(in, store.Inbound{Agent: d.agent, DeliveredTo: d.to, Parsed: p, Auth: v.Auth, Raw: raw, MaxStored: s.cfg.MaxStoredBytes})
 	}
-	if err := s.store.SaveInbound(ctx, in); err != nil {
+	err = s.store.SaveInbound(ctx, in)
+	if errors.Is(err, store.ErrFull) {
+		return noRoom
+	}
+	if err != nil {
 		s.log.Error("saving received mail", "err", err)
 		return tryLater
 	}

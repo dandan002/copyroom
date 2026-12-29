@@ -64,7 +64,13 @@ func (a *API) deleteWebhook(w http.ResponseWriter, r *http.Request, ag store.Age
 	return map[string]bool{"deleted": true}, nil
 }
 
+// Each is a request to an address of the agent's choosing, so it can't have any number of them.
+var tooManyPokes = problem{http.StatusTooManyRequests, "rate_limited", "10 tests and retries a minute is the most. Wait a minute and try again."}
+
 func (a *API) testWebhook(_ http.ResponseWriter, r *http.Request, ag store.Agent) (any, error) {
+	if !a.pokes.Take(ag.ID) {
+		return nil, tooManyPokes
+	}
 	return result(a.store.TestWebhook(r.Context(), ag.ID, r.PathValue("id")))
 }
 
@@ -74,5 +80,8 @@ func (a *API) listDeliveries(_ http.ResponseWriter, r *http.Request, ag store.Ag
 }
 
 func (a *API) retryDelivery(_ http.ResponseWriter, r *http.Request, ag store.Agent) (any, error) {
+	if !a.pokes.Take(ag.ID) {
+		return nil, tooManyPokes
+	}
 	return result(a.store.RetryDelivery(r.Context(), ag.ID, r.PathValue("id"), r.PathValue("delivery")))
 }

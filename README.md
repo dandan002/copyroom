@@ -153,8 +153,10 @@ for an app running beside CopyRoom.
 - **To stop an agent at once**, use its page in the dashboard, or `copyroom agent suspend <address>`.
 - **Back up** the database and the `data` volume, which holds the key that encrypts your DKIM keys. (Or set
   `COPYROOM_SECRET_KEY` yourself.)
-- **Sending limits**: 200 emails an hour for each agent and 20 for each conversation, so a stuck agent can't ruin your
-  domain's reputation. Change them in `.env`.
+- **Sending limits**: 200 recipients an hour for each agent and 1,000 for each domain, and 20 emails an hour in each
+  conversation, so a stuck agent can't ruin your domain's reputation. Change them in `.env`.
+- **Storage**: 1 GB of mail for each agent, after which new mail is turned away. Raise `COPYROOM_STORAGE_MB`, or have old
+  mail deleted with `COPYROOM_KEEP_DAYS`, which is off unless you set it.
 - **Sender checks** need the sender's real IP address. Docker on Linux passes it on; Docker Desktop and some load
   balancers don't, and then SPF shows as `none` and forged mail is marked instead of refused.
 - **Your own reverse proxy**, in place of the one that comes with CopyRoom, goes in `COPYROOM_PROXY`, so that wrong

@@ -6,6 +6,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 )
 
 type Config struct {
@@ -26,9 +27,15 @@ type Config struct {
 	Relay Relay
 
 	MaxMessageBytes int64
-	// SendsPerHour and SendsPerThreadHour stop a runaway agent, or two auto-repliers answering each other. 0 is no limit.
+	// SendsPerHour is the most recipients an agent can send to in an hour, and SendsPerDomainHour all those on a domain.
+	// SendsPerThreadHour is the most emails in a conversation. They stop a runaway agent, or two auto-repliers answering
+	// each other. 0 is no limit.
 	SendsPerHour       int
+	SendsPerDomainHour int
 	SendsPerThreadHour int
+	// MaxStoredBytes is the most mail to keep for each agent, and KeepFor how long to keep it. 0 is no limit, and for ever.
+	MaxStoredBytes int64
+	KeepFor        time.Duration
 	// AllowPrivateWebhooks lets webhooks use http and addresses on private networks, for apps running beside CopyRoom.
 	AllowPrivateWebhooks bool
 	// Proxy is the reverse proxy in front, as names, addresses or ranges with commas between. Only it is believed about
@@ -144,7 +151,7 @@ func FromEnv() (Config, error) {
 	default:
 		return c, fmt.Errorf("COPYROOM_RELAY_TLS must be starttls, tls or none, not %q", c.Relay.TLS)
 	}
-	var maxMB int
+	var maxMB, storageMB, keepDays int
 	for _, n := range []struct {
 		name string
 		def  int
@@ -152,7 +159,10 @@ func FromEnv() (Config, error) {
 	}{
 		{"COPYROOM_RELAY_PORT", 587, &c.Relay.Port},
 		{"COPYROOM_MAX_MESSAGE_MB", 25, &maxMB},
+		{"COPYROOM_STORAGE_MB", 1024, &storageMB},
+		{"COPYROOM_KEEP_DAYS", 0, &keepDays},
 		{"COPYROOM_SENDS_PER_HOUR", 200, &c.SendsPerHour},
+		{"COPYROOM_SENDS_PER_DOMAIN_HOUR", 1000, &c.SendsPerDomainHour},
 		{"COPYROOM_SENDS_PER_THREAD_HOUR", 20, &c.SendsPerThreadHour},
 	} {
 		v, err := strconv.Atoi(env(n.name, strconv.Itoa(n.def)))
@@ -164,7 +174,11 @@ func FromEnv() (Config, error) {
 	if maxMB == 0 {
 		return c, fmt.Errorf("COPYROOM_MAX_MESSAGE_MB must be at least 1")
 	}
+	if keepDays > 36500 {
+		return c, fmt.Errorf("COPYROOM_KEEP_DAYS must be at most 36500")
+	}
 	c.MaxMessageBytes = int64(maxMB) << 20
+	c.MaxStoredBytes, c.KeepFor = int64(storageMB)<<20, time.Duration(keepDays)*24*time.Hour
 	return c, nil
 }
 

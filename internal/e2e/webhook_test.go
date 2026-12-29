@@ -171,8 +171,12 @@ func TestSlowWebhookDelaysOnlyItself(t *testing.T) {
 	one, two := e.signUp("one"), e.signUp("two")
 	slow := e.hook(one, stuck)
 	e.hook(two, fine)
+	ag, err := e.store.AgentByAddress(context.Background(), e.domain.OrgID, "one@a.example")
+	must(t, err)
 	for range 40 {
-		e.ok("POST", "/v1/webhooks/"+slow+"/test", one, nil)
+		// Not asked for by the agent, who can only have ten.
+		_, err := e.store.TestWebhook(context.Background(), ag.ID, slow)
+		must(t, err)
 	}
 	e.eventually("the slow one is busy", func() bool { return len(stuck.got()) >= 4 })
 	must(t, e.deliver(e.mail("To: two@a.example", "x"), "two@a.example"))
@@ -215,4 +219,31 @@ func TestWebhookRules(t *testing.T) {
 	e.refused(409, "POST", "/v1/webhooks", one, add("https://app.example.com/c"))
 	e.ok("DELETE", "/v1/webhooks/"+id, one, nil)
 	e.refused(404, "DELETE", "/v1/webhooks/"+id, one, nil)
+}
+
+// Tests and retries can't be used to flood an address, and a new key comes with the webhooks that still work.
+func TestWebhookPokes(t *testing.T) {
+	e := start(t, nil)
+	one, two := e.signUp("one"), e.signUp("two")
+	add := func(key string) string {
+		return e.ok("POST", "/v1/webhooks", key, obj{"url": "https://localhost/"})["id"].(string)
+	}
+	id, other := add(one), add(two)
+	for range 9 {
+		e.ok("POST", "/v1/webhooks/"+id+"/test", one, nil)
+	}
+	d := e.deliveries(one, id)[0].(obj)["id"].(string)
+	e.ok("POST", "/v1/webhooks/"+id+"/deliveries/"+d+"/retry", one, nil)
+	e.refused(429, "POST", "/v1/webhooks/"+id+"/deliveries/"+d+"/retry", one, nil)
+	e.refused(429, "POST", "/v1/webhooks/"+id+"/test", one, nil)
+	e.ok("POST", "/v1/webhooks/"+other+"/test", two, nil)
+
+	got := e.ok("POST", "/v1/me/rotate-key", one, nil)
+	if l := got["webhooks"].([]any); len(l) != 1 || l[0].(obj)["id"] != id || !strings.Contains(got["note"].(string), "still work") {
+		t.Errorf("got %v", got)
+	}
+	ag, err := e.store.AgentByAddress(context.Background(), e.domain.OrgID, "two@a.example")
+	must(t, err)
+	_, page := e.signedIn().post("/dashboard/agents/"+ag.ID+"/rotate-key", nil)
+	has(t, page, "ms_", "recognise", "/dashboard/webhooks/"+other)
 }

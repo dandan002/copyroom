@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/dandan002/copyroom/internal/config"
+	"github.com/dandan002/copyroom/internal/limit"
 	"github.com/dandan002/copyroom/internal/message"
 	"github.com/dandan002/copyroom/internal/secret"
 	"github.com/dandan002/copyroom/internal/store"
@@ -34,10 +35,12 @@ type API struct {
 	wake func()
 	// stopping is closed when the server is, so waiting requests finish.
 	stopping chan struct{}
+	// pokes are the webhook events agents ask for: tests, and sending one again.
+	pokes limit.Window[string]
 }
 
 func New(cfg config.Config, relay func() config.Relay, st *store.Store, box *secret.Box, wake func(), log *slog.Logger) *API {
-	return &API{cfg: cfg, relay: relay, store: st, box: box, wake: wake, log: log, stopping: make(chan struct{})}
+	return &API{cfg: cfg, relay: relay, store: st, box: box, wake: wake, log: log, stopping: make(chan struct{}), pokes: limit.Window[string]{Max: 10, For: time.Minute}}
 }
 
 // Run listens for news from the database until ctx ends: new mail, to wake waiting agents, and webhook events, for
@@ -105,6 +108,8 @@ func asProblem(err error) (problem, bool) {
 		return problem{http.StatusConflict, "name_taken", "Another agent has that name. Pick a different one."}, true
 	case errors.Is(err, store.ErrRateLimited):
 		return problem{http.StatusTooManyRequests, "rate_limited", err.Error()}, true
+	case errors.Is(err, store.ErrFull):
+		return problem{http.StatusInsufficientStorage, "storage_full", "You have as much mail stored as you can, so nothing can be sent or received. Ask whoever runs this server to make room."}, true
 	case errors.Is(err, store.ErrTooManyWebhooks):
 		return problem{http.StatusConflict, "too_many_webhooks", "You have 10 webhooks, which is the most. Delete one first."}, true
 	case errors.Is(err, store.ErrIdempotencyReuse):
@@ -251,7 +256,16 @@ func (a *API) rotateKey(_ http.ResponseWriter, r *http.Request, ag store.Agent) 
 	if err := a.store.RotateKey(r.Context(), ag.ID, secret.Hash(key)); err != nil {
 		return nil, err
 	}
-	return map[string]any{"key": key, "note": "Save the key now: it isn't shown again, and the old one has stopped working."}, nil
+	// Whoever had the old key may have added one, and it would go on telling them about mail.
+	hooks, err := a.store.Webhooks(r.Context(), ag.ID)
+	if err != nil {
+		a.log.Error("listing webhooks after replacing a key", "err", err)
+	}
+	note := "Save the key now: it isn't shown again, and the old one has stopped working."
+	if len(hooks) > 0 {
+		note += " These webhooks still work. Delete any you didn't add."
+	}
+	return map[string]any{"key": key, "webhooks": hooks, "note": note}, nil
 }
 
 func (a *API) listMessages(_ http.ResponseWriter, r *http.Request, ag store.Agent) (any, error) {

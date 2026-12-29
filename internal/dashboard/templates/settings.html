@@ -8,6 +8,9 @@
 <section><div class="head"><h2>Server</h2></div><dl class="meta panel">
 <div><dt>Hostname</dt><dd>{{.Host}}</dd></div>
 <div><dt>Largest email</dt><dd>{{$d.MaxMB}} MB</dd></div>
-<div><dt>Send limit per agent</dt><dd>{{if $d.PerHour}}{{num $d.PerHour}} per hour{{else}}None{{end}}{{if $d.PerThread}}, {{num $d.PerThread}} per conversation{{end}}</dd></div>
+<div><dt>Send limit per agent</dt><dd>{{if $d.PerHour}}{{num $d.PerHour}} recipients per hour{{else}}None{{end}}{{if $d.PerThread}}, {{num $d.PerThread}} emails per conversation{{end}}</dd></div>
+<div><dt>Send limit per domain</dt><dd>{{if $d.PerDomain}}{{num $d.PerDomain}} recipients per hour{{else}}None{{end}}</dd></div>
+<div><dt>Storage per agent</dt><dd>{{if $d.StorageMB}}{{num $d.StorageMB}} MB{{else}}No limit{{end}}</dd></div>
+<div><dt>Mail is kept</dt><dd>{{if $d.KeepDays}}{{num $d.KeepDays}} days{{else}}Until you choose otherwise{{end}}</dd></div>
 <div><dt>Private webhook URLs</dt><dd>{{if $d.Private}}Allowed{{else}}Blocked{{end}}</dd></div></dl><p class="hint">Set by environment variables</p></section>
 {{end}}

@@ -97,7 +97,7 @@ func TestDocsMatchTheCode(t *testing.T) {
 	same(t, "setting", settings, every(`<code>(COPYROOM_[A-Z_]+)</code>`, said))
 	same(t, "setting", append(settings, "POSTGRES_PASSWORD"), every(`(?m)^#?([A-Z_]+)=`, source(t, "../../.env.example")))
 
-	if !strings.Contains(api, "up to 7 MB") || !strings.Contains(run, "1,234 emails an hour") {
+	if !strings.Contains(api, "up to 7 MB") || !strings.Contains(run, "1,234 recipients an hour") {
 		t.Error("this server's own limits aren't in the docs")
 	}
 }

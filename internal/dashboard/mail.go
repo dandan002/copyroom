@@ -239,6 +239,7 @@ type secretPage struct {
 	Text, Back string
 	Prompt     string // what to tell the agent
 	Items      []secretItem
+	Hooks      []store.Webhook // those that still work with a new key
 }
 
 type secretItem struct {
@@ -292,9 +293,9 @@ func (d *Dashboard) revokeInvite(w http.ResponseWriter, r *http.Request) error {
 	return done(w, r, "/dashboard/agents", "revoked")
 }
 
-func (d *Dashboard) keyPage(w http.ResponseWriter, r *http.Request, title string, id, address, key, pending string) error {
+func (d *Dashboard) keyPage(w http.ResponseWriter, r *http.Request, title string, id, address, key, pending string, hooks []store.Webhook) error {
 	return d.render(w, r, http.StatusOK, "secret", view{Nav: "agents", Title: title, D: secretPage{
-		Text: strings.TrimSpace("Anyone with this key can read and send this agent's mail. " + pending), Back: "/dashboard/agents/" + id,
+		Text: strings.TrimSpace("Anyone with this key can read and send this agent's mail. " + pending), Back: "/dashboard/agents/" + id, Hooks: hooks,
 		Items: []secretItem{
 			{Label: "Address", Value: address},
 			{Label: "Key", Value: key},
@@ -317,7 +318,7 @@ func (d *Dashboard) createAgent(w http.ResponseWriter, r *http.Request) error {
 		}
 		return d.agentList(w, r, http.StatusBadRequest, "create", msg)
 	}
-	return d.keyPage(w, r, "Agent created", a.ID, a.Address, key, pending(dom))
+	return d.keyPage(w, r, "Agent created", a.ID, a.Address, key, pending(dom), nil)
 }
 
 func (d *Dashboard) agent(w http.ResponseWriter, r *http.Request) error {
@@ -359,7 +360,12 @@ func (d *Dashboard) changeAgent(w http.ResponseWriter, r *http.Request) error {
 		if err != nil {
 			return err
 		}
-		return d.keyPage(w, r, "New key created", a.ID, a.Address, key, "")
+		// Whoever had the old key may have added one.
+		hooks, err := d.store.Webhooks(ctx, a.ID)
+		if err != nil {
+			d.log.Error("listing webhooks after replacing a key", "err", err)
+		}
+		return d.keyPage(w, r, "New key created", a.ID, a.Address, key, "", hooks)
 	default:
 		return store.ErrNotFound
 	}
@@ -458,6 +464,6 @@ func (d *Dashboard) settings(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	return d.render(w, r, http.StatusOK, "settings", view{Nav: "settings", Title: "Settings", D: map[string]any{
-		"HasPassword": hash != nil, "MaxMB": d.cfg.MaxMessageBytes >> 20, "PerHour": d.cfg.SendsPerHour, "PerThread": d.cfg.SendsPerThreadHour, "Private": d.cfg.AllowPrivateWebhooks,
+		"HasPassword": hash != nil, "MaxMB": d.cfg.MaxMessageBytes >> 20, "PerHour": d.cfg.SendsPerHour, "PerDomain": d.cfg.SendsPerDomainHour, "StorageMB": int(d.cfg.MaxStoredBytes >> 20), "KeepDays": int(d.cfg.KeepFor.Hours() / 24), "PerThread": d.cfg.SendsPerThreadHour, "Private": d.cfg.AllowPrivateWebhooks,
 	}})
 }

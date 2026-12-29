@@ -9,7 +9,6 @@ import (
 	"net/url"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
@@ -98,7 +97,8 @@ func (d *Dashboard) login(w http.ResponseWriter, r *http.Request) error {
 		return d.render(w, r, http.StatusOK, "login", v)
 	}
 	from := d.visitor(r)
-	if !d.tries.take(from) {
+	// Counted before the password is checked, or many at once would all get in before the first was found to be wrong.
+	if !d.tries.Take(from) {
 		v.Error = "Too many attempts. Wait a few minutes or use a sign-in link."
 		return d.render(w, r, http.StatusTooManyRequests, "login", v)
 	}
@@ -107,7 +107,7 @@ func (d *Dashboard) login(w http.ResponseWriter, r *http.Request) error {
 		v.Error = "Wrong password."
 		return d.render(w, r, http.StatusUnauthorized, "login", v)
 	}
-	d.tries.right(from)
+	d.tries.Forget(from)
 	if err := d.signIn(w, r); err != nil {
 		return err
 	}
@@ -191,46 +191,6 @@ func (d *Dashboard) password(w http.ResponseWriter, r *http.Request) error {
 		return done(w, r, "/dashboard", "")
 	}
 	return done(w, r, "/dashboard/settings", "password")
-}
-
-// tries slows down guessing: ten passwords in a quarter of an hour is the most from one address. Counting each address
-// by itself keeps a stranger from locking out whoever runs the server.
-type tries struct {
-	mu    sync.Mutex
-	times map[netip.Prefix][]time.Time
-}
-
-const (
-	maxTries = 10
-	triesFor = 15 * time.Minute
-)
-
-// take uses up a try, if there's one left. That's done before the password is checked, or many at once would all get in
-// before the first was found to be wrong.
-func (t *tries) take(from netip.Prefix) bool {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	for k, times := range t.times {
-		times = slices.DeleteFunc(times, func(at time.Time) bool { return time.Since(at) > triesFor })
-		if t.times[k] = times; len(times) == 0 {
-			delete(t.times, k)
-		}
-	}
-	if len(t.times[from]) >= maxTries {
-		return false
-	}
-	if t.times == nil {
-		t.times = map[netip.Prefix][]time.Time{}
-	}
-	t.times[from] = append(t.times[from], time.Now())
-	return true
-}
-
-// right forgets the tries it took to get in.
-func (t *tries) right(from netip.Prefix) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	delete(t.times, from)
 }
 
 // visitor is where a request is from. What it says about that itself is only believed of the proxy in front.

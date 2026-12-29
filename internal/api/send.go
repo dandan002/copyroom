@@ -20,7 +20,12 @@ import (
 	"github.com/dandan002/copyroom/internal/store"
 )
 
-const maxRecipients = 50
+const (
+	maxRecipients = 50
+	// Whoever sends an email chooses where replies go. Real mail names one address, or a few, and an agent shouldn't
+	// write to a crowd because a stranger listed one.
+	maxReplyTo = 5
+)
 
 // addresses reads one address or a list of them.
 type addresses []string
@@ -150,7 +155,7 @@ func replyTo(m store.Message, self string, all bool) (to, cc []string) {
 	for _, d := range m.DeliveredTo {
 		skip[strings.ToLower(d)] = true
 	}
-	if add(&to, m.ReplyTo); len(to) == 0 {
+	if add(&to, m.ReplyTo[:min(len(m.ReplyTo), maxReplyTo)]); len(to) == 0 {
 		add(&to, []string{m.From})
 	}
 	if all {
@@ -238,7 +243,7 @@ func (a *API) queue(ctx context.Context, ag store.Agent, d draft) (store.Message
 	}
 	m, err := a.store.Queue(ctx, store.Queued{
 		Agent: ag, Out: o, Bcc: d.bcc, ThreadID: d.threadID, Raw: raw, IdempotencyKey: d.idempotencyKey, RequestHash: hash.Sum(nil),
-		PerHour: a.cfg.SendsPerHour, PerThreadHour: a.cfg.SendsPerThreadHour,
+		PerHour: a.cfg.SendsPerHour, PerDomainHour: a.cfg.SendsPerDomainHour, PerThreadHour: a.cfg.SendsPerThreadHour, MaxStored: a.cfg.MaxStoredBytes,
 	})
 	if err != nil {
 		return none, err

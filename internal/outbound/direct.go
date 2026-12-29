@@ -63,7 +63,7 @@ func (f final) Error() string { return string(f) }
 func (s *Sender) deliver(ctx context.Context, job store.Job) (res store.Outcome, retry []string) {
 	byDomain := map[string][]string{}
 	for _, to := range job.Rcpts {
-		domain := strings.ToLower(to[strings.LastIndex(to, "@")+1:])
+		domain := domainOf(to)
 		byDomain[domain] = append(byDomain[domain], to)
 	}
 	var mu sync.Mutex

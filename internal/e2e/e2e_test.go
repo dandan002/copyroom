@@ -585,7 +585,7 @@ func TestReceivingLargeMail(t *testing.T) {
 }
 
 func TestSending(t *testing.T) {
-	e := start(t, func(c *config.Config) { c.SendsPerHour = 5 })
+	e := start(t, func(c *config.Config) { c.SendsPerHour = 8 })
 	key := e.signUp("bot")
 	body := obj{"to": "Ana <ana@X.example>", "bcc": []string{"secret@x.example"}, "subject": "Hi", "html": "<p>Hello</p>"}
 	first := e.ok("POST", "/v1/messages", key, body, "Idempotency-Key", "k1")
@@ -627,6 +627,150 @@ func TestSending(t *testing.T) {
 	e.ok("POST", "/v1/messages", key, obj{"to": "ana@x.example", "text": "4"})
 	e.ok("POST", "/v1/messages", key, obj{"to": "ana@x.example", "text": "5"})
 	e.refused(429, "POST", "/v1/messages", key, obj{"to": "ana@x.example", "text": "6"})
+}
+
+// A full mailbox turns mail away until there's room, without holding up anyone else's.
+func TestStorage(t *testing.T) {
+	e := start(t, func(c *config.Config) { c.MaxStoredBytes = 100 << 10 })
+	key, other := e.signUp("bot"), e.signUp("other")
+	big := func(id string) []byte {
+		return e.mail("Message-ID: <"+id+"@x.example>", strings.Repeat("large ", 10<<10))
+	}
+	must(t, e.deliver(big("1"), "bot@a.example"))
+	must(t, e.deliver(big("2"), "bot@a.example"))
+	if c := smtpCode(e.deliver(big("3"), "bot@a.example")); c != 452 {
+		t.Errorf("a full one: %d", c)
+	}
+	must(t, e.deliver(big("3"), "other@a.example"))
+	e.refused(507, "POST", "/v1/messages", key, obj{"to": "ana@x.example", "text": "x"})
+	e.ok("POST", "/v1/messages", other, obj{"to": "ana@x.example", "text": "x"})
+
+	// Old mail goes, with conversations left empty, but not what's still to be sent.
+	ctx := context.Background()
+	_, err := e.pool.Exec(ctx, `with old as (update messages set created_at = now() - interval '40 days' where message_id = '<1@x.example>' or direction = 'out' returning thread_id)
+		update threads set last_message_at = now() - interval '40 days' where id in (select thread_id from old)`)
+	must(t, err)
+	e.eventually("it's sent", func() bool { return len(e.relay.all()) == 1 })
+	_, err = e.pool.Exec(ctx, `update messages set status = 'queued', next_attempt_at = now() + interval '1 day' where direction = 'out'`)
+	must(t, err)
+	cut := time.Now().Add(-30 * 24 * time.Hour)
+	n, err := e.store.Forget(ctx, cut)
+	must(t, err)
+	if again, err := e.store.Forget(ctx, cut); n != 1 || again != 0 || err != nil {
+		t.Errorf("deleted %d, then %d, %v", n, again, err)
+	}
+	if got := e.ok("GET", "/v1/threads", key, nil)["threads"].([]any); len(got) != 1 || len(e.messages(key, "")) != 1 {
+		t.Errorf("left with %v", got)
+	}
+	if got := e.messages(other, "direction=out"); len(got) != 1 {
+		t.Error("deleted mail that was still to be sent")
+	}
+	must(t, e.deliver(big("3"), "bot@a.example"))
+}
+
+// Limits are on people written to, for an agent and for everyone on its domain.
+func TestRecipientLimits(t *testing.T) {
+	e := start(t, func(c *config.Config) { c.SendsPerHour, c.SendsPerDomainHour = 5, 8 })
+	one, two := e.signUp("one"), e.signUp("two")
+	to := func(n int) obj {
+		var l []string
+		for i := range n {
+			l = append(l, fmt.Sprintf("p%d@x.example", i))
+		}
+		return obj{"to": l[:1], "bcc": l, "text": "x"}
+	}
+	e.ok("POST", "/v1/messages", one, to(4))
+	e.refused(429, "POST", "/v1/messages", one, to(2))
+	e.ok("POST", "/v1/messages", one, to(1))
+	e.refused(429, "POST", "/v1/messages", two, to(4))
+	// Two at once can't both have the last three places.
+	three := e.signUp("three")
+	codes := make(chan int, 2)
+	for _, key := range []string{two, three} {
+		go func() {
+			c, _ := e.call("POST", "/v1/messages", key, to(3))
+			codes <- c
+		}()
+	}
+	if a, b := <-codes, <-codes; min(a, b) != 200 || max(a, b) != 429 {
+		t.Errorf("got %d and %d", a, b)
+	}
+}
+
+// Slow mail servers hold up an agent's own mail at most.
+func TestSlowServersDirect(t *testing.T) {
+	st, pool := database(t)
+	ctx := context.Background()
+	a := oneAgent(t, st)
+	b, err := st.CreateAgent(ctx, store.Domain{ID: a.DomainID, OrgID: a.OrgID}, store.NewAgent{LocalPart: "other", KeyHash: []byte("other")})
+	must(t, err)
+	queue := func(ag store.Agent, to ...string) {
+		_, err := st.Queue(ctx, store.Queued{Agent: ag, Out: message.Outgoing{MessageID: "<m@a.example>", From: message.Address{Address: ag.Address}, To: to, Subject: "x", Text: "x"}, Raw: []byte("x")})
+		must(t, err)
+	}
+	for i := range 6 {
+		queue(a, fmt.Sprintf("x@slow%d.example", i))
+	}
+	for range 6 {
+		queue(b, "x@same.example")
+	}
+	queue(b, "x@quick.example")
+
+	slow := &fakeRelay{answer: map[string]int{}}
+	l := listen(t)
+	srv := smtp.NewServer(slow)
+	go srv.Serve(l)
+	defer srv.Close()
+	var mu sync.Mutex
+	held, most := map[string]int{}, 0
+	release := make(chan struct{})
+	dns := &fakeDNS{txt: map[string]string{"a:quick.example": "203.0.113.200", "a:same.example": "203.0.113.100"}}
+	for i := range 6 {
+		dns.txt[fmt.Sprintf("a:slow%d.example", i)] = fmt.Sprintf("203.0.113.%d", i+1)
+	}
+	direct := outbound.Direct{Self: "127.0.0.1:1", DNS: dns, Dial: func(ctx context.Context, network, address string) (net.Conn, error) {
+		if !strings.HasPrefix(address, "203.0.113.200:") {
+			who := "slow"
+			if strings.HasPrefix(address, "203.0.113.100:") {
+				who = "same"
+			}
+			mu.Lock()
+			held[who]++
+			most = max(most, held[who])
+			mu.Unlock()
+			<-release
+			mu.Lock()
+			held[who]--
+			mu.Unlock()
+		}
+		return (&net.Dialer{}).DialContext(ctx, network, l.Addr().String())
+	}}
+	run, stop := context.WithCancel(ctx)
+	s := outbound.New("mail.a.example", direct, func() config.Relay { return config.Relay{Direct: true} }, st, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	var wg sync.WaitGroup
+	wg.Go(func() { s.Run(run) })
+	defer wg.Wait()
+	defer stop()
+	e := &env{t: t}
+	e.eventually("both have what they can", func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return held["slow"] == 4 && held["same"] == 4
+	})
+	// The last agent is itself full, so a third one's mail shows there's room.
+	c, err := st.CreateAgent(ctx, store.Domain{ID: a.DomainID, OrgID: a.OrgID}, store.NewAgent{LocalPart: "third", KeyHash: []byte("third")})
+	must(t, err)
+	queue(c, "x@quick.example")
+	e.eventually("someone else's goes", func() bool { return len(slow.all()) == 1 })
+	close(release)
+	e.eventually("then all of it", func() bool {
+		var left int
+		must(t, pool.QueryRow(ctx, `select count(*) from messages where status = 'queued'`).Scan(&left))
+		return left == 0
+	})
+	if most > 4 {
+		t.Errorf("%d at once", most)
+	}
 }
 
 func TestSuspendAndRotate(t *testing.T) {

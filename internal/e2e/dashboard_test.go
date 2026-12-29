@@ -282,7 +282,7 @@ func TestDashboardSetup(t *testing.T) {
 	if page := b.get("/dashboard/sending?edit"); strings.Contains(page, "sw0rdfish") {
 		t.Error("the password is in the page")
 	}
-	if res, page := b.post("/dashboard/sending", url.Values{"provider": {"other"}, "host": {"elsewhere.example"}, "port": {"587"}, "tls": {"starttls"}, "user": {"u"}}); res.StatusCode != 400 || !strings.Contains(page, "Enter the password.") {
+	if res, page := b.post("/dashboard/sending", url.Values{"provider": {"other"}, "host": {"elsewhere.example"}, "port": {"587"}, "tls": {"starttls"}, "user": {"u"}}); res.StatusCode != 400 || !strings.Contains(page, "Enter the password") {
 		t.Errorf("%d", res.StatusCode)
 	}
 
@@ -301,9 +301,22 @@ func TestDashboardSetup(t *testing.T) {
 	if _, page = try("127.0.0.1", kept); !strings.Contains(page, "Couldn&#39;t connect") {
 		t.Error("the typed password wasn't kept")
 	}
-	if _, page = try("elsewhere.example", kept); !strings.Contains(page, "Enter the password.") {
+	if _, page = try("elsewhere.example", kept); !strings.Contains(page, "Enter the password") {
 		t.Error("the typed password would go to another server")
 	}
+
+	// Nor by another way to the same server, whether it was typed or saved.
+	must(t, e.sending.Save(context.Background(), config.Relay{Host: "127.0.0.1", Port: 1, User: "u", Pass: "saved", TLS: "starttls"}))
+	for _, c := range []struct {
+		port, tls, kept string
+		asks            bool
+	}{{"1", "starttls", "", false}, {"1", "none", "", true}, {"2", "starttls", "", true}, {"1", "tls", kept, true}, {"2", "none", kept, true}, {"1", "none", kept, false}} {
+		_, page := b.post("/dashboard/sending", url.Values{"provider": {"other"}, "host": {"127.0.0.1"}, "port": {c.port}, "tls": {c.tls}, "user": {"u"}, "kept": {c.kept}})
+		if strings.Contains(page, "Enter the password") != c.asks {
+			t.Errorf("port %s with %s: asked for the password: %v", c.port, c.tls, !c.asks)
+		}
+	}
+	must(t, e.sending.Save(context.Background(), config.Relay{Host: "127.0.0.1", Port: e.relayPort, TLS: "none"}))
 
 	// A record that's there but wrong isn't the same as one that's missing.
 	e.dns.set("mx:agents.b.example", "mx.google.example.")

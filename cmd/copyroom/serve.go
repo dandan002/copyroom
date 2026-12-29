@@ -63,6 +63,9 @@ func serve(ctx context.Context, cfg config.Config, st *store.Store, box *secret.
 	wg.Go(func() { a.Run(ctx, hooks.Wake) })
 	wg.Go(func() { hooks.Run(ctx) })
 	wg.Go(func() { verifyDomains(ctx, cfg, sending, resolver, st, log) })
+	if cfg.KeepFor > 0 {
+		wg.Go(func() { forget(ctx, cfg.KeepFor, st, log) })
+	}
 	wg.Go(func() { sending.Run(ctx, log) })
 	wg.Go(func() { sender.Run(ctx) })
 	if !sending.Get().Enabled() {
@@ -94,6 +97,30 @@ func serve(ctx context.Context, cfg config.Config, st *store.Store, box *secret.
 	in.Close()
 	wg.Wait()
 	return err
+}
+
+// forget deletes mail once it's old enough, every hour.
+func forget(ctx context.Context, keep time.Duration, st *store.Store, log *slog.Logger) {
+	for {
+		total := int64(0)
+		for {
+			n, err := st.Forget(ctx, time.Now().Add(-keep))
+			if err != nil && ctx.Err() == nil {
+				log.Error("deleting old mail", "err", err)
+			}
+			if total += n; err != nil || n == 0 {
+				break
+			}
+		}
+		if total > 0 {
+			log.Info("deleted old mail", "emails", total)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(time.Hour):
+		}
+	}
 }
 
 // verifyDomains keeps looking for the DNS records of domains that aren't verified yet, and now and then at the others'.

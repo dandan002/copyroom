@@ -14,7 +14,7 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       # Copies of this repository have no token, and nowhere to put it.
       - if: env.CLOUDFLARE_API_TOKEN != ''
-        run: npx --yes wrangler@4 deploy -c site/wrangler.jsonc
+        run: npx --yes wrangler@4.177.0 deploy -c site/wrangler.jsonc

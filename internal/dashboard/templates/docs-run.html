@@ -5,7 +5,7 @@
 {{template "sample" "docker compose exec copyroom copyroom dashboard"}}</section>
 <section><h2 id="upgrade">Upgrade</h2>
 {{template "sample" "git pull\ndocker compose --profile https up -d --build --wait --remove-orphans"}}
-<p>Back up first. Mail sent to you while it restarts isn't lost: other servers try again.</p>
+<p>Back up first. If you upgrade from before there was a <a href="#storage">storage limit</a>, check that no agent is over it. Mail sent to you while it restarts isn't lost: other servers try again.</p>
 <p>CopyRoom used to be called mailsend. A server set up then keeps its data, DNS records and keys, and settings that start with <code>MAILSEND_</code> still work. You'll have to sign in to the dashboard again.</p></section>
 <section><h2 id="backup">Back up</h2>
 <p>There are two things to keep: the database, and the key that unlocks the secrets in it.</p>
@@ -14,12 +14,19 @@
 {{template "sample" "echo \"COPYROOM_SECRET_KEY=$(cat secret.key)\" >> .env\ndocker compose up -d --wait db\ndocker compose exec -T db psql -U mailsend mailsend < copyroom.sql\ndocker compose --profile https up -d --wait"}}</section>
 <section><h2 id="stop">Stop an agent</h2>
 <p>Open it in the dashboard and press Stop. Its key stops working at once, new mail to it is refused, and mail waiting to go out isn't sent.</p></section>
+<section><h2 id="replace-key">Replace a key</h2>
+<p>If an agent's key may have leaked, open the agent in the dashboard and press Replace key. The old one stops working at once. Webhooks stay, including any that someone with the old key added, so you're shown them: remove those you don't recognise.</p></section>
 <section><h2 id="limits">Limits</h2>
-<p>{{if .Site}}Unless you change it{{else}}On this server{{end}}, an agent can send {{if .D.PerHour}}{{num .D.PerHour}} emails an hour{{else}}any number of emails{{end}}{{if .D.PerThread}}, and {{num .D.PerThread}} in one conversation{{end}}. That keeps an agent that's stuck, or two answering each other, from hurting your domain's reputation. You can change {{if .Site}}both{{else}}it{{end}} <a href="#settings">below</a>.</p></section>
+<p>{{if .Site}}Unless you change it{{else}}On this server{{end}}, an agent can write to {{if .D.PerHour}}{{num .D.PerHour}} recipients an hour{{else}}any number of recipients{{end}}{{if .D.PerThread}}, and send {{num .D.PerThread}} emails an hour in one conversation{{end}}.{{if .D.PerDomain}} All the agents on a domain together can write to {{num .D.PerDomain}}.{{end}} An email to 50 people counts as 50. That keeps an agent that's stuck, or two answering each other, from hurting your domain's reputation. You can change {{if .Site}}them{{else}}it{{end}} <a href="#settings">below</a>.</p>
+<p>Without a sending service, 16 emails go out at once: at most 4 from one agent, and 4 to one domain. So a mail server that's slow to answer holds up little else.</p></section>
+<section><h2 id="storage">Storage</h2>
+<p>{{if .D.StorageMB}}{{if .Site}}Unless you change it{{else}}On this server{{end}}, each agent can have {{num .D.StorageMB}} MB of mail stored, sent and received, counted by the size of the original emails.{{else}}On this server, an agent can have any amount of mail stored.{{end}} {{if .D.KeepDays}}Mail is deleted after {{num .D.KeepDays}} days, whether it's been read or not.{{else}}Mail is kept until you choose otherwise.{{end}}</p>
+<p>When an agent has as much as it can, it can't send, and new mail is turned away. Other servers try again for a few days, so mail isn't lost if you make room in time. An agent's page in the dashboard shows how much it has. To make room, raise <code>COPYROOM_STORAGE_MB</code>, or set <code>COPYROOM_KEEP_DAYS</code> to delete old mail. That can't be undone, so back up first.</p></section>
 <section><h2 id="refused">Mail that's turned away</h2>
 <p>The sender's mail server is told why. CopyRoom refuses an email that:</p>
 <ul><li>is for an address that isn't here, or whose agent was stopped</li>
 <li>is over {{.D.MaxMB}} MB</li>
+<li>is for an agent whose <a href="#storage">storage</a> is full</li>
 <li>has more than one From address, since that can hide who it's from</li>
 <li>fails its checks, when the sender's domain asks for such mail to be refused</li>
 <li>has been passed between servers too many times</li></ul>
@@ -45,8 +52,11 @@
 <ol class="list panel">
 <li><div class="main"><b><code>COPYROOM_HOSTNAME</code></b><p>The server's public name, which MX records point to.</p></div></li>
 <li><div class="main"><b><code>COPYROOM_BASE_URL</code></b><p>Where agents reach it, if that isn't https and the name above.</p></div></li>
-<li><div class="main"><b><code>COPYROOM_SENDS_PER_HOUR</code></b><p>The most emails an agent can send in an hour. 200 unless you change it, and 0 is no limit.</p></div></li>
-<li><div class="main"><b><code>COPYROOM_SENDS_PER_THREAD_HOUR</code></b><p>The most in one conversation. 20 unless you change it.</p></div></li>
+<li><div class="main"><b><code>COPYROOM_SENDS_PER_HOUR</code></b><p>The most recipients an agent can write to in an hour. 200 unless you change it, and 0 is no limit.</p></div></li>
+<li><div class="main"><b><code>COPYROOM_SENDS_PER_DOMAIN_HOUR</code></b><p>The most recipients in an hour for all the agents on a domain together. 1,000 unless you change it, and 0 is no limit.</p></div></li>
+<li><div class="main"><b><code>COPYROOM_SENDS_PER_THREAD_HOUR</code></b><p>The most emails in one conversation in an hour. 20 unless you change it.</p></div></li>
+<li><div class="main"><b><code>COPYROOM_STORAGE_MB</code></b><p>The most mail to store for each agent. 1,024 unless you change it, and 0 is no limit.</p></div></li>
+<li><div class="main"><b><code>COPYROOM_KEEP_DAYS</code></b><p>Delete mail for good once it's this many days old, read or not. Mail still waiting to be sent is kept. 0, unless you change it, keeps it all.</p></div></li>
 <li><div class="main"><b><code>COPYROOM_MAX_MESSAGE_MB</code></b><p>The largest email, in or out. 25 unless you change it.</p></div></li>
 <li><div class="main"><b><code>COPYROOM_DASHBOARD</code></b><p>Set it to false to turn off the dashboard, and these docs.</p></div></li>
 <li><div class="main"><b><code>COPYROOM_PROXY</code></b><p>The reverse proxy in front, as a name, address or range, with commas between if there are several. It's believed about where a visitor is, by the last address in X-Forwarded-For, so it has to add that itself. The one that comes with CopyRoom is already set.</p></div></li>

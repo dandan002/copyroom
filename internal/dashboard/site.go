@@ -22,7 +22,7 @@ var (
 // a made-up server's address. There's nothing running to remember a language, so each language has its own pages.
 func Site(address string) (map[string][]byte, error) {
 	// What a server has unless it's told otherwise.
-	cfg := config.Config{Hostname: "mail.example.com", BaseURL: "https://mail.example.com", MaxMessageBytes: 25 << 20, SendsPerHour: 200, SendsPerThreadHour: 20}
+	cfg := config.Config{Hostname: "mail.example.com", BaseURL: "https://mail.example.com", MaxMessageBytes: 25 << 20, SendsPerHour: 200, SendsPerDomainHour: 1000, MaxStoredBytes: 1024 << 20, SendsPerThreadHour: 20}
 	d := New(cfg, "", nil, nil, nil, nil, nil, nil, nil)
 	files := map[string][]byte{
 		"llms.txt":  []byte(api.Instructions(cfg.BaseURL)),
