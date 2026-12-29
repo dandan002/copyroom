@@ -8,7 +8,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/dandan002/mailsend/internal/dashboard"
+	"github.com/dandan002/copyroom/internal/dashboard"
 )
 
 func main() {

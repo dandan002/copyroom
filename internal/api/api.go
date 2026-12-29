@@ -15,10 +15,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/dandan002/mailsend/internal/config"
-	"github.com/dandan002/mailsend/internal/message"
-	"github.com/dandan002/mailsend/internal/secret"
-	"github.com/dandan002/mailsend/internal/store"
+	"github.com/dandan002/copyroom/internal/config"
+	"github.com/dandan002/copyroom/internal/message"
+	"github.com/dandan002/copyroom/internal/secret"
+	"github.com/dandan002/copyroom/internal/store"
 )
 
 const maxWait = 60 * time.Second

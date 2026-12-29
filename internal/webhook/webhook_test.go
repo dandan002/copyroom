@@ -2,7 +2,7 @@ package webhook
 
 import (
 	"errors"
-	"github.com/dandan002/mailsend/internal/netaddr"
+	"github.com/dandan002/copyroom/internal/netaddr"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"

@@ -10,14 +10,14 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/dandan002/mailsend/internal/config"
-	"github.com/dandan002/mailsend/internal/secret"
-	"github.com/dandan002/mailsend/internal/store"
+	"github.com/dandan002/copyroom/internal/config"
+	"github.com/dandan002/copyroom/internal/secret"
+	"github.com/dandan002/copyroom/internal/store"
 )
 
 const setting = "relay"
 
-var ErrFromEnv = errors.New("sending is set up by MAILSEND_RELAY_* or MAILSEND_SEND_DIRECT in the server's environment, so it can only be changed there")
+var ErrFromEnv = errors.New("sending is set up by COPYROOM_RELAY_* or COPYROOM_SEND_DIRECT in the server's environment, so it can only be changed there")
 
 type Source struct {
 	env   config.Relay

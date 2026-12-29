@@ -52,7 +52,7 @@ func (s *Sender) CheckDirect(ctx context.Context, dns Names, id string) *Problem
 
 func (s *Sender) checkName(ctx context.Context, dns Names) *Problem {
 	if _, err := netip.ParseAddr(s.host); err == nil || !strings.Contains(s.host, ".") {
-		return &Problem{Text: "This server needs a public name, like mail.example.com. Set MAILSEND_HOSTNAME and restart it."}
+		return &Problem{Text: "This server needs a public name, like mail.example.com. Set COPYROOM_HOSTNAME and restart it."}
 	}
 	if ips, err := dns.LookupHost(ctx, s.host); !answeredHost(err) {
 		return &Problem{"Couldn't look up " + s.host + ". Try again.", err.Error()}

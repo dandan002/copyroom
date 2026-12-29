@@ -142,7 +142,7 @@ func (s accounts) chosen() (string, error) {
 	if a := strings.TrimSpace(string(b)); err == nil && slices.Contains(all, a) {
 		return a, nil
 	}
-	return "", fmt.Errorf("several addresses are signed in here: %s. Pick one with --as, or for good with: mailsend use <address>", strings.Join(all, ", "))
+	return "", fmt.Errorf("several addresses are signed in here: %s. Pick one with --as, or for good with: copyroom use <address>", strings.Join(all, ", "))
 }
 
 func (s accounts) choose(address string) error {

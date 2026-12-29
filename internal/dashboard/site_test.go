@@ -53,7 +53,7 @@ func TestSite(t *testing.T) {
 	if pages != len(docPages)*len(docLangs)+1 {
 		t.Errorf("there are %d pages", pages)
 	}
-	if p, _ := find("/python/api"); !strings.Contains(p, "from mailsend import") || !strings.Contains(p, `href="/api"`) || !strings.Contains(p, `href="/python/run"`) {
+	if p, _ := find("/python/api"); !strings.Contains(p, "from copyroom import") || !strings.Contains(p, `href="/api"`) || !strings.Contains(p, `href="/python/run"`) {
 		t.Error("the Python pages aren't in Python, or don't lead to each other")
 	}
 	// The limits it states are the ones a server has unless it's told otherwise.

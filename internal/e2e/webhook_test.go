@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dandan002/mailsend/internal/config"
-	"github.com/dandan002/mailsend/internal/webhook"
+	"github.com/dandan002/copyroom/internal/config"
+	"github.com/dandan002/copyroom/internal/webhook"
 )
 
 type call struct {
@@ -79,7 +79,7 @@ func (e *env) deliveries(key, hook string) []any {
 func (e *env) soon() {
 	_, err := e.pool.Exec(context.Background(), `update webhook_deliveries set next_attempt_at = now() where status = 'pending'`)
 	must(e.t, err)
-	_, err = e.pool.Exec(context.Background(), `select pg_notify('mailsend_webhook', '')`)
+	_, err = e.pool.Exec(context.Background(), `select pg_notify('copyroom_webhook', '')`)
 	must(e.t, err)
 }
 

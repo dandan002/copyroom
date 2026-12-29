@@ -17,8 +17,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/dandan002/mailsend/internal/secret"
-	"github.com/dandan002/mailsend/internal/store"
+	"github.com/dandan002/copyroom/internal/secret"
+	"github.com/dandan002/copyroom/internal/store"
 )
 
 var commands map[string]command
@@ -29,9 +29,9 @@ func init() {
 Give it a join token (msj_...) and a --name to sign up, or the key (ms_...) of an address you already have. Without
 --token it asks for either, or reads it from standard input.
 
-  mailsend login https://mail.example.com --token msj_... --name billing
+  copyroom login https://mail.example.com --token msj_... --name billing
 
-To go without signing in, as in a container, set MAILSEND_URL and MAILSEND_KEY.`, 1, 1, login},
+To go without signing in, as in a container, set COPYROOM_URL and COPYROOM_KEY.`, 1, 1, login},
 		"inbox": {"inbox", "list your mail, newest first", `
 The number beside each email is what the other commands know it by. It never changes.`, 0, 0, inbox},
 		"read": {"read <number>...", "show an email, and mark it read", "", 1, -1, read},
@@ -41,13 +41,13 @@ What others wrote stays unread until you read or answer it.`, 1, 1, thread},
 Returns at once if there's some already. Mail stays unread until you read, answer or mark it, so waiting again without
 doing so returns the same mail. Leaves with status 2 if --for runs out first.
 
-  mailsend wait --for 5m
-  mailsend wait --follow --json | my-agent`, 0, 0, wait},
+  copyroom wait --for 5m
+  copyroom wait --follow --json | my-agent`, 0, 0, wait},
 		"send": {"send <to> [text]", "send an email", `
 Several people can be separated by commas. Without the text, it's read from standard input.
 
-  mailsend send ana@example.com --subject "Invoice 42" "Hi Ana, it's attached." --attach invoice.pdf
-  mailsend send ana@example.com --subject "Weekly report" < report.txt`, 1, 2, send},
+  copyroom send ana@example.com --subject "Invoice 42" "Hi Ana, it's attached." --attach invoice.pdf
+  copyroom send ana@example.com --subject "Weekly report" < report.txt`, 1, 2, send},
 		"reply": {"reply <number> [text]", "answer an email, in the same conversation", `
 Goes to the sender only, unless you add --all. Without the text, it's read from standard input.`, 1, 2, reply},
 		"save":   {"save <number>", "save an email's attachments", "", 1, 1, save},
@@ -139,7 +139,7 @@ func login(f *flag.FlagSet) func(*call) error {
 		}
 		c.say("Its key is kept in %s", c.accounts().path(a.Address))
 		if chosen != "" && chosen != a.Address {
-			c.say("%s is still the one used here unless you say otherwise. For this one, add --as %s, or set MAILSEND_AS=%s", chosen, a.Address, a.Address)
+			c.say("%s is still the one used here unless you say otherwise. For this one, add --as %s, or set COPYROOM_AS=%s", chosen, a.Address, a.Address)
 		}
 		return err
 	}
@@ -312,10 +312,10 @@ func (c *call) show(m email, full bool) {
 	}
 	c.print("\n%s", or(strings.TrimSpace(safe(text)), c.dim("(no text)")))
 	if n := len(m.Attachments); n > 0 {
-		c.say("\nTo save what's attached: mailsend save %d", m.Seq)
+		c.say("\nTo save what's attached: copyroom save %d", m.Seq)
 	}
 	if !full && len(strings.TrimSpace(m.Text)) > len(strings.TrimSpace(text))+1 {
-		c.say("\nOlder mail is quoted below this. To see it: mailsend read %d --full", m.Seq)
+		c.say("\nOlder mail is quoted below this. To see it: copyroom read %d --full", m.Seq)
 	}
 }
 
@@ -604,7 +604,7 @@ func (c *call) post(api *client, path string, body map[string]any, in *content) 
 		return nil
 	}
 	to := line(strings.Join(slices.Concat(m.To, m.Cc, m.Bcc), ", "))
-	if all, _ := c.accounts().list(); len(all) > 1 && c.Env("MAILSEND_KEY") == "" {
+	if all, _ := c.accounts().list(); len(all) > 1 && c.Env("COPYROOM_KEY") == "" {
 		to += " from " + line(m.From)
 	}
 	switch {
@@ -616,7 +616,7 @@ func (c *call) post(api *client, path string, body map[string]any, in *content) 
 			c.say("Refused: %s", line(r))
 		}
 	case m.Error != nil:
-		c.print("Not sent to %s yet, trying again soon: %s. To see how it went: mailsend read %d", to, line(*m.Error), m.Seq)
+		c.print("Not sent to %s yet, trying again soon: %s. To see how it went: copyroom read %d", to, line(*m.Error), m.Seq)
 	default:
 		c.print("On its way to %s (%d)", to, m.Seq)
 	}

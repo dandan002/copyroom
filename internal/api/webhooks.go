@@ -6,10 +6,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/dandan002/mailsend/internal/config"
-	"github.com/dandan002/mailsend/internal/secret"
-	"github.com/dandan002/mailsend/internal/store"
-	"github.com/dandan002/mailsend/internal/webhook"
+	"github.com/dandan002/copyroom/internal/config"
+	"github.com/dandan002/copyroom/internal/secret"
+	"github.com/dandan002/copyroom/internal/store"
+	"github.com/dandan002/copyroom/internal/webhook"
 )
 
 func (a *API) listWebhooks(_ http.ResponseWriter, r *http.Request, ag store.Agent) (any, error) {

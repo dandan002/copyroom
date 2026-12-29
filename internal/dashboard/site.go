@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/dandan002/mailsend/internal/api"
-	"github.com/dandan002/mailsend/internal/config"
+	"github.com/dandan002/copyroom/internal/api"
+	"github.com/dandan002/copyroom/internal/config"
 )
 
 var (

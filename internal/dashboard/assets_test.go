@@ -4,7 +4,7 @@ import (
 	"regexp"
 	"testing"
 
-	"github.com/dandan002/mailsend/internal/config"
+	"github.com/dandan002/copyroom/internal/config"
 )
 
 // Files are cached for good, so what the styles ask for has to change address when it changes.

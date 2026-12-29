@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{.Title}} · mailsend</title>
+<title>{{.Title}} · CopyRoom</title>
 <meta name="color-scheme" content="light dark">
 {{if .Site}}<link rel="canonical" href="{{.Site}}">
 <meta name="description" content="Email addresses for AI agents, on your own domain and server.">{{else}}<meta name="robots" content="noindex">{{end}}
@@ -21,18 +21,18 @@
 <a class="skip" href="#main">Skip to content</a>
 <div class="app">
   <header class="side glass">
-    <a class="brand" href="/docs">{{template "mark"}}mailsend</a>
+    <a class="brand" href="/docs">{{template "mark"}}CopyRoom</a>
     <nav class="bar" aria-label="Docs">
       {{range .Docs}}{{template "nav" dict "At" $.Nav "ID" .ID "Name" .Name "To" .Path}}
       {{end}}</nav>
     <div class="foot">
       {{if not .Site}}<a href="/dashboard">{{template "icon" "back"}}<span>Dashboard</span></a>
-      {{end}}<a href="https://github.com/dandan002/mailsend" target="_blank" rel="noreferrer">{{template "icon" "external"}}<span>Source</span></a>
+      {{end}}<a href="https://github.com/dandan002/copyroom" target="_blank" rel="noreferrer">{{template "icon" "external"}}<span>Source</span></a>
       {{if not .Site}}<p class="host">{{.Host}}</p>{{end}}
     </div>
   </header>
   <main id="main" class="docs" tabindex="-1">
-    <div class="top"><h1>{{.Title}}</h1><div class="actions">{{if .Site}}<a class="button" href="https://github.com/dandan002/mailsend" target="_blank" rel="noreferrer">Source</a>{{else}}<a class="button" href="/dashboard">Dashboard</a>{{end}}</div></div>
+    <div class="top"><h1>{{.Title}}</h1><div class="actions">{{if .Site}}<a class="button" href="https://github.com/dandan002/copyroom" target="_blank" rel="noreferrer">Source</a>{{else}}<a class="button" href="/dashboard">Dashboard</a>{{end}}</div></div>
     {{template "page" .}}
   </main>
 </div>
@@ -40,7 +40,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <div class="app">
   <header class="side glass">
-    <a class="brand" href="/dashboard">{{template "mark"}}mailsend</a>
+    <a class="brand" href="/dashboard">{{template "mark"}}CopyRoom</a>
     <nav class="bar" aria-label="Dashboard">
       {{template "nav" dict "At" .Nav "ID" "overview" "Name" "Overview" "To" "/dashboard"}}
       {{template "nav" dict "At" .Nav "ID" "emails" "Name" "Emails" "To" "/dashboard/emails"}}
