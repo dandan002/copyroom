@@ -215,7 +215,7 @@ func TestDashboardIsClosed(t *testing.T) {
 	must(t, err)
 	msg, agent, dom := "/dashboard/emails/"+m["id"].(string), "/dashboard/agents/"+ag.ID, "/dashboard/domains/"+e.domain.ID
 	get := []string{"/dashboard", "/dashboard/emails", msg, msg + "/html", msg + "/raw", "/dashboard/agents", agent, "/dashboard/domains", dom, dom + "/records", dom + "/zone", "/dashboard/webhooks", "/dashboard/sending", "/dashboard/sending/checks/port", "/dashboard/settings", "/dashboard/password", "/dashboard/nonsense"}
-	post := []string{"/dashboard/agents", agent + "/suspend", agent + "/rotate-key", agent + "/catch-all", "/dashboard/invites", "/dashboard/domains", dom + "/delete", dom + "/skip-dns", "/dashboard/webhooks", "/dashboard/sending", "/dashboard/sending/test", "/dashboard/password", "/dashboard/logout"}
+	post := []string{"/dashboard/agents", agent + "/suspend", agent + "/rotate-key", agent + "/catch-all", "/dashboard/invites", "/dashboard/domains", dom + "/delete", dom + "/connect", "/dashboard/webhooks", "/dashboard/sending", "/dashboard/sending/test", "/dashboard/password", "/dashboard/logout"}
 	out := e.browser()
 	for _, p := range get {
 		if res, page := out.open("GET", p, nil); res.Request.URL.Path != "/dashboard/login" || strings.Contains(page, "Secret plans") {
@@ -354,11 +354,6 @@ func TestDashboardSetup(t *testing.T) {
 	has(t, b.get(at+"/records"), "1 DNS record to fix")
 	has(t, b.get("/dashboard/domains"), "1 DNS record to fix")
 	has(t, b.get("/dashboard"), "agents.b.example has 1 DNS record to fix")
-	// Skipping DNS is only for a server nobody else can reach.
-	if res, _ := b.post(at+"/skip-dns", nil); res.StatusCode != 404 {
-		t.Errorf("skip-dns: %d", res.StatusCode)
-	}
-
 	// An invite, used by an agent.
 	_, page = b.post("/dashboard/invites", url.Values{"domain": {d.ID}, "uses": {"1"}, "days": {"7"}, "label": {"For\nsupport"}})
 	token := regexp.MustCompile(`msj_[\w-]+`).FindString(page)
@@ -422,12 +417,12 @@ func TestDashboardSteps(t *testing.T) {
 	if res.Request.URL.Path != "/dashboard" {
 		t.Errorf("the first domain led to %s", res.Request.URL)
 	}
-	has(t, page, "View records")
+	has(t, page, "Add records")
 	res, page = b.post("/dashboard/sending", url.Values{"provider": {"other"}, "host": {"127.0.0.1"}, "port": {strconv.Itoa(e.relayPort)}, "tls": {"none"}})
 	if res.Request.URL.Path != "/dashboard" {
 		t.Errorf("connecting led to %s", res.Request.URL)
 	}
-	has(t, page, "Sending connected", `class="button primary" href="/dashboard/domains/`, "Create invite")
+	has(t, page, "Sending connected", "example is at Cloudflare", `class="button primary" href="/dashboard/domains/`, "Create invite")
 	// An invite that's out is waited for, not made again.
 	d, err := e.store.Domain(context.Background(), e.domain.OrgID, "agents.c.example")
 	must(t, err)
@@ -437,6 +432,84 @@ func TestDashboardSteps(t *testing.T) {
 	has(t, page, "Waiting for an agent to use it.")
 	if strings.Contains(page, "Create invite") {
 		t.Error("another invite is offered")
+	}
+}
+
+// A domain that gets mail elsewhere, or isn't there, is asked about before it's used.
+func TestDashboardDoubts(t *testing.T) {
+	e := start(t, func(c *config.Config) { c.Relay = config.Relay{} })
+	b := e.signedIn()
+	must(t, e.store.DeleteDomain(context.Background(), e.domain.OrgID, e.domain.ID))
+	if page := b.get("/dashboard/sending"); !strings.Contains(page, "Add a domain first") || strings.Contains(page, `name="provider"`) {
+		t.Error("sending can be set up before there's a domain")
+	}
+	e.dns.set("mx:acme.example", "smtp.google.com.")
+	for _, from := range []string{"setup", ""} {
+		res, page := b.post("/dashboard/domains", url.Values{"domain": {"acme.example"}, "from": {from}})
+		if res.StatusCode != 400 {
+			t.Errorf("%d", res.StatusCode)
+		}
+		has(t, page, "already gets mail at Google", `value="agents.acme.example"`, `name="anyway" value="acme.example"`)
+	}
+	_, page := b.post("/dashboard/domains", url.Values{"domain": {"typo.unregistered"}})
+	has(t, page, "Check the spelling", `name="anyway" value="typo.unregistered"`)
+	// Hearing nothing doesn't mean it isn't there.
+	_, page = b.post("/dashboard/domains", url.Values{"domain": {"real.unanswered"}})
+	has(t, page, "DNS isn&#39;t answering", `name="anyway" value="real.unanswered"`)
+	// The button leaves the suggestion that's in the box alone.
+	b.post("/dashboard/domains", url.Values{"domain": {"agents.acme.example"}, "anyway": {"acme.example"}})
+	if _, err := e.store.Domain(context.Background(), e.domain.OrgID, "acme.example"); err != nil {
+		t.Error(err)
+	}
+}
+
+// With a token, CopyRoom adds every record itself, and the domain at Resend.
+func TestDashboardConnect(t *testing.T) {
+	e := start(t, func(c *config.Config) {
+		c.Hostname, c.Relay = "mail.acme.example", config.Relay{Host: "smtp.resend.com", User: "resend", Pass: "re_key", Port: 587}
+	})
+	e.dns.set("a:mail.acme.example", "")
+	b := e.signedIn()
+	b.post("/dashboard/domains", url.Values{"domain": {"agents.acme.example"}})
+	d, err := e.store.Domain(context.Background(), e.domain.OrgID, "agents.acme.example")
+	must(t, err)
+	at := "/dashboard/domains/" + d.ID
+	has(t, b.get(at), "example is at Cloudflare", "Cloudflare API token", "Resend too")
+
+	res, page := b.post(at+"/connect", url.Values{"token": {"wrong-token"}})
+	if res.StatusCode != 400 || strings.Contains(page, "wrong-token") || len(e.web.records)+len(e.web.resend) > 0 {
+		t.Errorf("a wrong token: %d", res.StatusCode)
+	}
+	has(t, page, "Invalid access token")
+
+	// What can't be done is left, and said. The rest is done.
+	e.web.sendOnly = true
+	e.web.records = []map[string]any{{"id": "old", "type": "MX", "name": "agents.acme.example", "content": "mx.other.example"}, {"id": "spf", "type": "TXT", "name": "agents.acme.example", "content": `"v=spf1 include:other.example -all"`}}
+	_, page = b.post(at+"/connect", url.Values{"token": {"cf-token"}})
+	has(t, page, "gets its mail at mx.other.example", "can only send")
+	if n := len(e.web.records); n != 6 {
+		t.Errorf("%d records: %v", n, e.web.records)
+	}
+	if got := e.web.records[1]["content"]; got != `"v=spf1 include:other.example include:amazonses.com -all"` {
+		t.Errorf("SPF is %v", got)
+	}
+
+	e.web.sendOnly, e.web.records = false, e.web.records[1:]
+	res, page = b.post(at+"/connect", url.Values{"token": {" cf-token\n"}})
+	has(t, page, "Records added")
+	if res.Request.Method != "GET" || strings.Contains(page, "Resend too") || strings.Contains(page, "Add this domain to Resend") {
+		t.Error("still asks for Resend")
+	}
+	var names []string
+	for _, r := range e.web.records {
+		names = append(names, fmt.Sprint(r["type"], " ", r["name"]))
+	}
+	want := "TXT agents.acme.example, TXT _copyroom.agents.acme.example, TXT copyroom._domainkey.agents.acme.example, TXT _dmarc.agents.acme.example, A mail.acme.example, MX agents.acme.example, MX send.agents.acme.example, TXT resend._domainkey.agents.acme.example"
+	if got := strings.Join(names, ", "); got != want {
+		t.Errorf("got %s", got)
+	}
+	if got := strings.Join(e.web.resend, " "); got != "/domains /domains/d1/verify" {
+		t.Errorf("Resend was asked for %s", got)
 	}
 }
 

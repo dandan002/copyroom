@@ -1,6 +1,7 @@
 package dashboard
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -27,6 +28,7 @@ type step struct {
 	ID, Title, Text string
 	Done, Now       bool // Now is the first that isn't done
 	Waiting         bool // for someone else
+	Auto            bool // CopyRoom can do it
 }
 
 type bar struct {
@@ -37,11 +39,11 @@ type bar struct {
 }
 
 func (d *Dashboard) overview(w http.ResponseWriter, r *http.Request) error {
-	return d.overviewPage(w, r, http.StatusOK, "", "")
+	return d.overviewPage(w, r, http.StatusOK, "", nil)
 }
 
 // overviewPage has what was typed for the first domain, and what's wrong with it.
-func (d *Dashboard) overviewPage(w http.ResponseWriter, r *http.Request, status int, typed, problem string) error {
+func (d *Dashboard) overviewPage(w http.ResponseWriter, r *http.Request, status int, typed string, problem error) error {
 	ctx := r.Context()
 	t, err := d.store.Totals(ctx, d.org)
 	if err != nil {
@@ -52,7 +54,7 @@ func (d *Dashboard) overviewPage(w http.ResponseWriter, r *http.Request, status 
 		return err
 	}
 	also := ""
-	if s := serviceFor(d.sending.Get()); s != "" {
+	if s := serviceFor(d.sending.Get()); s != "" && !relay.CanRegister(d.sending.Get()) {
 		also = "And add the domain to " + s + "."
 	}
 	steps := []step{
@@ -71,7 +73,12 @@ func (d *Dashboard) overviewPage(w http.ResponseWriter, r *http.Request, status 
 			steps[i].Now, finished = true, false
 		}
 	}
-	data := map[string]any{"Steps": steps, "Finished": finished, "Totals": t, "Domains": domains, "Typed": typed, "Problem": problem, "Localhost": d.cfg.Hostname == "localhost"}
+	if len(domains) > 0 && t.Verified == 0 {
+		if zone, h, ok := d.hostOf(ctx, domains[0].Name); ok {
+			steps[2].Text, steps[2].Auto = strings.TrimSpace("CopyRoom can add them for you: "+zone+" is at "+h.Name+". "+also), true
+		}
+	}
+	data := map[string]any{"Steps": steps, "Finished": finished, "Totals": t, "Domains": domains, "Entry": entryOf(typed, problem), "Localhost": d.cfg.Hostname == "localhost"}
 	if len(domains) > 0 {
 		data["Domain"] = domains[0]
 	}
@@ -113,10 +120,10 @@ func chart(days []store.Day) (bars []bar, top, in, out int) {
 // --- domains
 
 func (d *Dashboard) domains(w http.ResponseWriter, r *http.Request) error {
-	return d.domainList(w, r, http.StatusOK, "", "")
+	return d.domainList(w, r, http.StatusOK, "", nil)
 }
 
-func (d *Dashboard) domainList(w http.ResponseWriter, r *http.Request, status int, typed, problem string) error {
+func (d *Dashboard) domainList(w http.ResponseWriter, r *http.Request, status int, typed string, problem error) error {
 	ds, err := d.store.Domains(r.Context(), d.org)
 	if err != nil {
 		return err
@@ -129,17 +136,49 @@ func (d *Dashboard) domainList(w http.ResponseWriter, r *http.Request, status in
 	for _, a := range agents {
 		on[a.DomainID]++
 	}
-	return d.render(w, r, status, "domains", view{Nav: "domains", Title: "Domains", D: map[string]any{"Domains": ds, "Agents": on, "Typed": typed, "Problem": problem}})
+	return d.render(w, r, status, "domains", view{Nav: "domains", Title: "Domains", D: map[string]any{"Domains": ds, "Agents": on, "Entry": entryOf(typed, problem)}})
+}
+
+// entry is the form for a new domain: what was typed, and what's wrong with it.
+type entry struct {
+	Typed, Problem string
+	// Anyway is a name that may be used in spite of the problem.
+	Anyway string
+}
+
+func entryOf(typed string, problem error) entry {
+	e := entry{Typed: typed}
+	if problem == nil {
+		return e
+	}
+	e.Problem = problem.Error()
+	if doubt, ok := errors.AsType[ops.Doubt](problem); ok {
+		e.Anyway = typed
+		if doubt.Instead != "" {
+			e.Typed = doubt.Instead
+		}
+	}
+	return e
 }
 
 func (d *Dashboard) addDomain(w http.ResponseWriter, r *http.Request) error {
 	typed := r.PostFormValue("domain")
+	if anyway := r.PostFormValue("anyway"); anyway != "" {
+		typed = anyway
+	} else {
+		if doubt, ok := errors.AsType[ops.Doubt](ops.Consider(r.Context(), d.dns, d.cfg.Hostname, typed)); ok {
+			if r.PostFormValue("from") == "setup" {
+				return d.overviewPage(w, r, http.StatusBadRequest, typed, doubt)
+			}
+			return d.domainList(w, r, http.StatusBadRequest, typed, doubt)
+		}
+	}
 	dom, err := ops.AddDomain(r.Context(), d.store, d.box, d.org, typed)
 	if err != nil && r.PostFormValue("from") == "setup" {
-		return d.overviewPage(w, r, http.StatusBadRequest, typed, sentence(err))
+		return d.overviewPage(w, r, http.StatusBadRequest, typed, errors.New(sentence(err)))
 	}
 	if err != nil {
-		return d.domainList(w, r, http.StatusBadRequest, typed, sentence(err))
+		return d.domainList(w, r, http.StatusBadRequest, typed, errors.New(sentence(err)))
 	}
 	// The first one is a step in setting up, so back to the list of those.
 	if t, err := d.store.Totals(r.Context(), d.org); err == nil && t.Domains == 1 {
@@ -216,9 +255,18 @@ func (d *Dashboard) domain(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	return d.domainPage(w, r, http.StatusOK, dom, connecting{})
+}
+
+// connecting is how adding a domain's records went, if that was just tried.
+type connecting struct {
+	Problem string
+	Result  *ops.Connected
+}
+
+func (d *Dashboard) domainPage(w http.ResponseWriter, r *http.Request, status int, dom store.Domain, now connecting) error {
 	// The page comes at once, and its script then asks for the checks, which can take a few seconds.
-	check := r.URL.Query().Has("check")
-	rs, _, zone, servers, addresses := d.records(r, dom, check)
+	rs, _, zone, servers, addresses := d.records(r, dom, r.URL.Query().Has("check"))
 	agents, err := d.store.AgentRows(r.Context(), d.org)
 	if err != nil {
 		return err
@@ -229,7 +277,26 @@ func (d *Dashboard) domain(w http.ResponseWriter, r *http.Request) error {
 			on++
 		}
 	}
-	return d.render(w, r, http.StatusOK, "domain", view{Nav: "domains", Title: dom.Name, D: d.domainData(dom, rs, check, zone, servers, addresses, on, len(agents) == 0)})
+	data := d.domainData(dom, rs, r.URL.Query().Has("check"), zone, servers, addresses, on, len(agents) == 0)
+	if data["Registered"], err = ops.Registered(r.Context(), d.store, d.sending.Get(), dom); err != nil {
+		return err
+	}
+	data["Connecting"] = now
+	if dom.VerifiedAt == nil || dom.RecordsWrong > 0 {
+		if z, h, ok := d.hostOf(r.Context(), dom.Name); ok {
+			data["Host"], data["HostZone"] = h, z
+		}
+	}
+	return d.render(w, r, status, "domain", view{Nav: "domains", Title: dom.Name, D: data})
+}
+
+// hostOf is the DNS provider that can be asked to change a domain's records, unless finding out takes long.
+func (d *Dashboard) hostOf(ctx context.Context, domain string) (string, dns.Host, bool) {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	zone, servers := d.dns.Zone(ctx, domain)
+	h, ok := dns.HostOf(servers)
+	return zone, h, ok
 }
 
 func (d *Dashboard) domainData(dom store.Domain, rs []record, checked bool, zone string, servers, addresses []string, agents int, settingUp bool) map[string]any {
@@ -242,7 +309,7 @@ func (d *Dashboard) domainData(dom store.Domain, rs []record, checked bool, zone
 	}
 	return map[string]any{
 		"Domain": dom, "Records": rs, "Checked": checked, "Missing": missing, "Zone": zone, "Provider": provider, "ProviderLink": link, "Addresses": addresses,
-		"Agents": agents, "SettingUp": settingUp, "Sending": d.sending.Get().Enabled(), "Service": serviceFor(d.sending.Get()), "SES": d.sending.Get().IsSES(), "Region": relay.SESRegion(d.sending.Get().Host), "Localhost": d.cfg.Hostname == "localhost", "Local": d.cfg.Hostname == "localhost" && dom.VerifiedAt != nil,
+		"Agents": agents, "SettingUp": settingUp, "Sending": d.sending.Get().Enabled(), "Service": serviceFor(d.sending.Get()), "SES": d.sending.Get().IsSES(), "Region": relay.SESRegion(d.sending.Get().Host), "Localhost": d.cfg.Hostname == "localhost", "CanRegister": relay.CanRegister(d.sending.Get()), "Local": d.cfg.Hostname == "localhost" && dom.VerifiedAt != nil,
 	}
 }
 
@@ -292,19 +359,20 @@ func (d *Dashboard) zoneFile(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// skipDNS verifies a domain without its records, for trying things out on a server only this machine can reach.
-func (d *Dashboard) skipDNS(w http.ResponseWriter, r *http.Request) error {
+// connectDomain adds the domain's records at its DNS provider, with a token that's used for this and not kept.
+func (d *Dashboard) connectDomain(w http.ResponseWriter, r *http.Request) error {
 	dom, err := d.store.DomainInOrg(r.Context(), d.org, r.PathValue("id"))
 	if err != nil {
 		return err
 	}
-	if d.cfg.Hostname != "localhost" {
-		return store.ErrNotFound
+	c, err := ops.Connect(r.Context(), d.Web, d.store, d.dns, d.cfg.Hostname, d.sending.Get(), dom, strings.TrimSpace(r.PostFormValue("token")), strings.TrimSpace(r.PostFormValue("secret")))
+	if err != nil {
+		return d.domainPage(w, r, http.StatusBadRequest, dom, connecting{Problem: sentence(err)})
 	}
-	if err := d.store.MarkVerified(r.Context(), dom.ID); err != nil {
-		return err
+	if !c.OK() {
+		return d.domainPage(w, r, http.StatusOK, dom, connecting{Result: &c})
 	}
-	return done(w, r, "/dashboard/domains/"+dom.ID, "dns-skipped")
+	return done(w, r, "/dashboard/domains/"+dom.ID, "records-added")
 }
 
 func (d *Dashboard) deleteDomain(w http.ResponseWriter, r *http.Request) error {
@@ -313,7 +381,7 @@ func (d *Dashboard) deleteDomain(w http.ResponseWriter, r *http.Request) error {
 		return store.ErrNotFound
 	}
 	if err := d.store.DeleteDomain(r.Context(), d.org, id); errors.Is(err, store.ErrDomainInUse) {
-		return d.domainList(w, r, http.StatusConflict, "", "This domain has agents, so it can't be removed.")
+		return d.domainList(w, r, http.StatusConflict, "", errors.New("This domain has agents, so it can't be removed."))
 	} else if err != nil {
 		return err
 	}
@@ -344,6 +412,10 @@ func (d *Dashboard) renderSending(w http.ResponseWriter, r *http.Request, status
 	if err != nil {
 		return err
 	}
+	t, err := d.store.Totals(r.Context(), d.org)
+	if err != nil {
+		return err
+	}
 	if f.Port == 0 {
 		f.Port = 587
 	}
@@ -356,7 +428,7 @@ func (d *Dashboard) renderSending(w http.ResponseWriter, r *http.Request, status
 		}
 	}
 	return d.render(w, r, status, "sending", view{Nav: "sending", Title: "Sending", D: map[string]any{
-		"On": now.Enabled(), "Now": now, "FromEnv": d.sending.FromEnv(), "Form": f, "Providers": relay.Services, "Regions": relay.SESRegions, "Agents": agents,
+		"HasDomain": t.Domains > 0, "On": now.Enabled(), "Now": now, "FromEnv": d.sending.FromEnv(), "Form": f, "Providers": relay.Services, "Regions": relay.SESRegions, "Agents": agents,
 		"Problem": problem, "Detail": detail, "OfferForce": offerForce, "Editing": status != http.StatusOK && f.TestProblem == "" || r.URL.Query().Has("edit") || !now.Enabled(), "Host": d.cfg.Hostname, "Name": relay.ServiceName(now),
 	}})
 }

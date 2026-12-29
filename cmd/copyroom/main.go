@@ -33,8 +33,11 @@ Running a server, on the server itself:
       [--json]
 
   copyroom domain add <domain>                add a domain and show the DNS records it needs
+      [--anyway]                              even if it gets mail elsewhere, or can't be found
+  copyroom domain connect <domain>            add those records at Cloudflare, Vercel, DigitalOcean or Porkbun. The
+                                              provider's API token is read from standard input, and not kept
   copyroom domain check <domain>              look those records up, and verify the domain if they're right
-      [--json], for domain add too
+      [--json], for domain add and connect too
   copyroom domain list
   copyroom domain catch-all <domain> <name>   send unclaimed addresses to one agent ("none" to stop)
 

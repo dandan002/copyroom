@@ -128,9 +128,13 @@ func (n *Net) Zone(ctx context.Context, name string) (string, []string) {
 		n.mu.Unlock()
 		if !ok || time.Since(z.found) > 5*time.Minute {
 			quick, cancel := context.WithTimeout(ctx, 4*time.Second)
-			ns, _ := n.system.LookupNS(quick, candidate+".")
+			ns, err := n.system.LookupNS(quick, candidate+".")
 			cancel()
 			z = zone{name: candidate, found: time.Now()}
+			if len(ns) == 0 && !Answered(err) {
+				// Nobody said there isn't one, so it's soon asked again.
+				z.found = z.found.Add(10*time.Second - 5*time.Minute)
+			}
 			for _, s := range ns {
 				z.servers = append(z.servers, s.Host)
 			}
@@ -163,6 +167,13 @@ func Provider(servers []string) (name, url string) {
 		{".azure-dns.", "Azure DNS", "https://portal.azure.com"},
 		{".hetzner.", "Hetzner", ""},
 		{".ovh.net", "OVH", ""},
+		{".dnsimple.com", "DNSimple", "https://dnsimple.com/dashboard"},
+		{".linode.com", "Linode", "https://cloud.linode.com/domains"},
+		{".name.com", "Name.com", "https://www.name.com/account/domain"},
+		{".dns-parking.com", "Hostinger", "https://hpanel.hostinger.com/domains"},
+		{".wixdns.net", "Wix", "https://manage.wix.com/account/domains"},
+		{".ui-dns.", "IONOS", ""},
+		{".nsone.net", "NS1 or Netlify", ""},
 	} {
 		for _, s := range servers {
 			if strings.Contains(strings.ToLower(s), p.in) {

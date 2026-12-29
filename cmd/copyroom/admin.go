@@ -32,6 +32,7 @@ type admin struct {
 	events              string
 	verifyWithoutChecks bool
 	json                bool
+	anyway              bool
 	options             relay.Options
 }
 
@@ -53,9 +54,13 @@ var commands = map[string]command{
 		f.StringVar(&a.options.TLS, "tls", "", "")
 		f.BoolVar(&a.options.AWSSecret, "aws-secret", false, "")
 	}, (*admin).sendingSet},
-	"sending off":      {0, nil, (*admin).sendingOff},
-	"dashboard":        {0, nil, (*admin).dashboard},
-	"domain add":       {1, jsonFlag, (*admin).domainAdd},
+	"sending off": {0, nil, (*admin).sendingOff},
+	"dashboard":   {0, nil, (*admin).dashboard},
+	"domain add": {1, func(a *admin, f *flag.FlagSet) {
+		jsonFlag(a, f)
+		f.BoolVar(&a.anyway, "anyway", false, "")
+	}, (*admin).domainAdd},
+	"domain connect":   {1, jsonFlag, (*admin).domainConnect},
 	"domain list":      {0, nil, (*admin).domainList},
 	"domain catch-all": {2, nil, (*admin).domainCatchAll},
 	"domain check": {1, func(a *admin, f *flag.FlagSet) {
@@ -90,6 +95,14 @@ func (a *admin) dashboard(ctx context.Context, _ []string) error {
 }
 
 func (a *admin) domainAdd(ctx context.Context, args []string) error {
+	if !a.anyway {
+		if doubt, ok := errors.AsType[ops.Doubt](ops.Consider(ctx, &dns.Net{}, a.cfg.Hostname, args[0])); ok {
+			if doubt.Instead != "" {
+				return fmt.Errorf("%s\nTry: copyroom domain add %s\nOr use it all the same, with --anyway", doubt.Text, doubt.Instead)
+			}
+			return fmt.Errorf("%s\nTo add it all the same, use --anyway", doubt.Text)
+		}
+	}
 	d, err := ops.AddDomain(ctx, a.store, a.box, a.org, args[0])
 	if err != nil {
 		return err
@@ -102,10 +115,17 @@ func (a *admin) domainAdd(ctx context.Context, args []string) error {
 		printRecord(r)
 	}
 	if a.cfg.Hostname == "localhost" {
-		fmt.Print("COPYROOM_HOSTNAME isn't set, so the MX record above is wrong. Set it, then run copyroom domain check to see the right one.\n\n")
+		fmt.Print("COPYROOM_HOSTNAME isn't set, so there's no MX record: agents can send, but not get mail from the internet.\n\n")
 	}
 	if a.sending.Get().IsSES() {
 		fmt.Printf("Also verify %s as an identity in Amazon SES, or SES won't send for it.\n\n", d.Name)
+	}
+	if _, servers := (&dns.Net{}).Zone(ctx, d.Name); len(servers) > 0 {
+		if h, ok := dns.HostOf(servers); ok {
+			fmt.Printf("Its DNS is at %s, where CopyRoom can add them for you: copyroom domain connect %s\n\n", h.Name, d.Name)
+		} else if name, link := dns.Provider(servers); name != "" {
+			fmt.Printf("Its DNS is at %s. %s\n\n", name, link)
+		}
 	}
 	fmt.Printf("The server looks for them every couple of minutes. To check now: copyroom domain check %s\n", d.Name)
 	return nil

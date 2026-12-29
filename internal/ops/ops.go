@@ -15,14 +15,23 @@ import (
 	"github.com/dandan002/copyroom/internal/store"
 )
 
-func AddDomain(ctx context.Context, st *store.Store, box *secret.Box, org, name string) (store.Domain, error) {
+// domainName is a domain the way it's kept.
+func domainName(name string) (string, error) {
 	typed := strings.TrimSpace(name)
 	// People paste addresses from the browser.
 	name = strings.TrimPrefix(strings.TrimPrefix(strings.ToLower(typed), "https://"), "http://")
 	name, _, _ = strings.Cut(name, "/")
 	name, err := idna.Lookup.ToASCII(strings.TrimSuffix(name, "."))
 	if err != nil || !strings.Contains(name, ".") || strings.ContainsAny(name, "@: ") {
-		return store.Domain{}, fmt.Errorf("%q isn't a domain name", typed)
+		return "", fmt.Errorf("%q isn't a domain name", typed)
+	}
+	return name, nil
+}
+
+func AddDomain(ctx context.Context, st *store.Store, box *secret.Box, org, name string) (store.Domain, error) {
+	name, err := domainName(name)
+	if err != nil {
+		return store.Domain{}, err
 	}
 	private, public, err := message.NewDKIMKey()
 	if err != nil {
