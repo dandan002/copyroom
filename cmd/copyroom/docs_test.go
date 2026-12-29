@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/dandan002/copyroom/internal/api"
+	"github.com/dandan002/copyroom/internal/ui"
 )
 
 // The docs list the server's commands by hand, so they're checked against the real ones, as is help.
@@ -24,11 +25,12 @@ func TestDocsListCommands(t *testing.T) {
 			t.Errorf("the docs list %q, which doesn't exist", m[1])
 		}
 	}
+	listed := help(&ui.Terminal{Width: 80})
 	for c := range commands {
 		if !said[c] {
 			t.Errorf("the docs don't list %q", c)
 		}
-		if !strings.Contains(usage, "copyroom "+c) {
+		if !strings.Contains(listed, "\n  "+c) {
 			t.Errorf("help doesn't list %q", c)
 		}
 	}

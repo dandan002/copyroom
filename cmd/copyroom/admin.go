@@ -5,9 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"os"
 	"strings"
-	"text/tabwriter"
 	"time"
 
 	"github.com/dandan002/copyroom/internal/api"
@@ -17,9 +15,11 @@ import (
 	"github.com/dandan002/copyroom/internal/relay"
 	"github.com/dandan002/copyroom/internal/secret"
 	"github.com/dandan002/copyroom/internal/store"
+	"github.com/dandan002/copyroom/internal/ui"
 )
 
 type admin struct {
+	*ui.Terminal
 	cfg     config.Config
 	sending *relay.Source
 	store   *store.Store
@@ -85,7 +85,16 @@ func (a *admin) dashboard(ctx context.Context, _ []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("%s\n\nOpen it within the hour to sign in. It works once.\n", link)
+	if !a.PeopleOut {
+		fmt.Printf("%s\n\nOpen it within the hour to sign in. It works once.\n", link)
+		return nil
+	}
+	a.Space()
+	a.Heading("Sign in to the dashboard")
+	a.Copy(link)
+	a.Space()
+	a.Quiet("Open it within the hour. It works once.")
+	a.Space()
 	return nil
 }
 
@@ -96,6 +105,10 @@ func (a *admin) domainAdd(ctx context.Context, args []string) error {
 	}
 	if a.json {
 		return a.domainJSON(d, nil, false)
+	}
+	if a.PeopleOut {
+		a.showAdded(d)
+		return nil
 	}
 	fmt.Printf("Added %s. Create these DNS records:\n\n", d.Name)
 	for _, r := range dns.Records(d, a.cfg.Hostname, a.sending.Get()) {
@@ -109,6 +122,65 @@ func (a *admin) domainAdd(ctx context.Context, args []string) error {
 	}
 	fmt.Printf("The server looks for them every couple of minutes. To check now: copyroom domain check %s\n", d.Name)
 	return nil
+}
+
+func (a *admin) showAdded(d store.Domain) {
+	a.Space()
+	a.Done("Added %s", d.Name)
+	a.Space()
+	a.Text("Create these records where %s has its DNS.", d.Name)
+	a.Space()
+	for _, r := range dns.Records(d, a.cfg.Hostname, a.sending.Get()) {
+		a.showRecord(ui.Todo, dns.Check{Record: r})
+	}
+	if a.cfg.Hostname == "localhost" {
+		a.Warn("COPYROOM_HOSTNAME isn't set, so the MX record above is wrong. Set it, then check the domain to see the right one.")
+		a.Space()
+	}
+	if a.sending.Get().IsSES() {
+		a.Warn("Also verify %s as an identity in Amazon SES, or SES won't send for it.", d.Name)
+		a.Space()
+	}
+	a.Quiet("The server looks for them every couple of minutes. To check now:")
+	a.Command("copyroom domain check " + d.Name)
+	a.Space()
+}
+
+// showRecord shows a record for people, each part whole and on a line of its own to copy from.
+func (a *admin) showRecord(m ui.Mark, c dns.Check) {
+	why := c.Why
+	if !c.Required {
+		why += ". Recommended"
+	}
+	a.List([]ui.Item{{Mark: m, Name: c.Type, Text: why}})
+	a.Field("Name", 5, c.Name)
+	a.Field("Value", 5, a.Ink().Blue(c.Value))
+	if c.Found != "" {
+		a.Field("Now", 5, a.Ink().Red(c.Found))
+	}
+	a.Space()
+}
+
+// showChecks says what was found in a line each, and all there is to know about the rest.
+func (a *admin) showChecks(d store.Domain, checks []dns.Check) {
+	a.Space()
+	a.Heading("DNS records for " + d.Name)
+	a.Space()
+	var found []ui.Item
+	for _, c := range checks {
+		if c.OK {
+			found = append(found, ui.Item{Mark: ui.OK, Name: c.Type, Text: c.Name})
+		}
+	}
+	if len(found) > 0 {
+		a.List(found)
+		a.Space()
+	}
+	for _, c := range checks {
+		if !c.OK {
+			a.showRecord(ui.Bad, c)
+		}
+	}
 }
 
 func printRecord(r dns.Record) {
@@ -125,14 +197,21 @@ func (a *admin) domainCheck(ctx context.Context, args []string) error {
 		return err
 	}
 	if a.verifyWithoutChecks {
-		fmt.Println("Verified without looking at DNS. Mail to and from the real internet won't work until the records exist.")
-		return a.store.MarkVerified(ctx, d.ID)
+		if err := a.store.MarkVerified(ctx, d.ID); err != nil {
+			return err
+		}
+		a.Done("Verified without looking at DNS. Mail to and from the real internet won't work until the records exist.")
+		return nil
 	}
+	done := a.Wait("Looking up DNS records")
 	checks, ok := dns.CheckAll(ctx, &dns.Net{}, d, a.cfg.Hostname, a.sending.Get())
+	done()
 	if a.json {
 		if err := a.domainJSON(d, checks, ok); err != nil {
 			return err
 		}
+	} else if a.PeopleOut {
+		a.showChecks(d, checks)
 	} else {
 		printChecks(checks)
 	}
@@ -146,6 +225,14 @@ func (a *admin) domainCheck(ctx context.Context, args []string) error {
 		return err
 	}
 	if a.json {
+		return nil
+	}
+	if a.PeopleOut {
+		a.Done("%s is verified", d.Name)
+		a.Space()
+		a.Quiet("To let agents sign up:")
+		a.Command("copyroom token create " + d.Name)
+		a.Space()
 		return nil
 	}
 	fmt.Printf("%s is verified. To let agents sign up: copyroom token create %s\n", d.Name, d.Name)
@@ -178,11 +265,12 @@ func (a *admin) domainList(ctx context.Context, _ []string) error {
 	if err != nil {
 		return err
 	}
-	return table("DOMAIN\tVERIFIED", func(w *tabwriter.Writer) {
-		for _, d := range ds {
-			fmt.Fprintf(w, "%s\t%s\n", d.Name, when(d.VerifiedAt, "not yet"))
-		}
-	})
+	var rows [][]string
+	for _, d := range ds {
+		rows = append(rows, []string{d.Name, when(d.VerifiedAt, "not yet")})
+	}
+	a.list([]string{"DOMAIN", "VERIFIED"}, rows, "No domains yet. To add one:", "copyroom domain add")
+	return nil
 }
 
 func (a *admin) domainCatchAll(ctx context.Context, args []string) error {
@@ -198,7 +286,10 @@ func (a *admin) domainCatchAll(ctx context.Context, args []string) error {
 	if errors.Is(err, store.ErrNotFound) {
 		return fmt.Errorf("there's no agent called %s on %s", name, d.Name)
 	}
-	return err
+	if name == "" {
+		return a.did(err, "Unclaimed addresses on %s are turned away", d.Name)
+	}
+	return a.did(err, "Unclaimed addresses on %s go to %s", d.Name, name)
 }
 
 func (a *admin) tokenCreate(ctx context.Context, args []string) error {
@@ -209,6 +300,21 @@ func (a *admin) tokenCreate(ctx context.Context, args []string) error {
 	token, err := ops.NewJoinToken(ctx, a.store, d, a.label, a.uses, a.expires)
 	if err != nil {
 		return err
+	}
+	if a.PeopleOut {
+		a.Space()
+		a.Done("Made a join token for %s", d.Name)
+		a.Space()
+		a.Copy(token)
+		a.Space()
+		a.Quiet("It's shown only now. To give it to an agent, say:")
+		a.print("  Read %s/llms.txt and sign up for an email address with join token %s", a.cfg.BaseURL, token)
+		a.Space()
+		if d.VerifiedAt == nil {
+			a.Warn("It starts working once %s is verified.", d.Name)
+			a.Space()
+		}
+		return nil
 	}
 	fmt.Printf("%s\n\nIt's shown only now. Give it to your agents with:\n\n  Read %s/llms.txt and sign up for an email address with join token %s\n", token, a.cfg.BaseURL, token)
 	if d.VerifiedAt == nil {
@@ -222,19 +328,20 @@ func (a *admin) tokenList(ctx context.Context, _ []string) error {
 	if err != nil {
 		return err
 	}
-	return table("ID\tDOMAIN\tLABEL\tUSED\tEXPIRES\tREVOKED", func(w *tabwriter.Writer) {
-		for _, t := range ts {
-			used := fmt.Sprint(t.Uses)
-			if t.MaxUses != nil {
-				used = fmt.Sprintf("%d of %d", t.Uses, *t.MaxUses)
-			}
-			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\n", t.ID, t.Domain, t.Label, used, when(t.ExpiresAt, "never"), when(t.RevokedAt, "-"))
+	var rows [][]string
+	for _, t := range ts {
+		used := fmt.Sprint(t.Uses)
+		if t.MaxUses != nil {
+			used = fmt.Sprintf("%d of %d", t.Uses, *t.MaxUses)
 		}
-	})
+		rows = append(rows, []string{t.ID, t.Domain, t.Label, used, when(t.ExpiresAt, "never"), when(t.RevokedAt, "-")})
+	}
+	a.list([]string{"ID", "DOMAIN", "LABEL", "USED", "EXPIRES", "REVOKED"}, rows, "No join tokens yet. To make one:", "copyroom token create")
+	return nil
 }
 
 func (a *admin) tokenRevoke(ctx context.Context, args []string) error {
-	return a.store.RevokeJoinToken(ctx, a.org, args[0])
+	return a.did(a.store.RevokeJoinToken(ctx, a.org, args[0]), "Revoked %s", args[0])
 }
 
 func (a *admin) agentList(ctx context.Context, _ []string) error {
@@ -242,13 +349,17 @@ func (a *admin) agentList(ctx context.Context, _ []string) error {
 	if err != nil {
 		return err
 	}
-	return table("ADDRESS\tSIGNED UP\tSUSPENDED\tDESCRIPTION", func(w *tabwriter.Writer) {
-		for _, ag := range as {
-			// Agents write their own descriptions.
-			desc := strings.Join(strings.Fields(strings.ToValidUTF8(ag.Description, "")), " ")
-			fmt.Fprintf(w, "%s\t%s\t%s\t%q\n", ag.Address, when(&ag.CreatedAt, ""), when(ag.SuspendedAt, "-"), desc)
+	var rows [][]string
+	for _, ag := range as {
+		// Agents write their own descriptions.
+		desc := fmt.Sprintf("%q", strings.Join(strings.Fields(strings.ToValidUTF8(ag.Description, "")), " "))
+		if a.PeopleOut && desc == `""` {
+			desc = ""
 		}
-	})
+		rows = append(rows, []string{ag.Address, when(&ag.CreatedAt, ""), when(ag.SuspendedAt, "-"), desc})
+	}
+	a.list([]string{"ADDRESS", "SIGNED UP", "SUSPENDED", "DESCRIPTION"}, rows, "No agents yet. To invite one:", "copyroom token create")
+	return nil
 }
 
 func (a *admin) agentCreate(ctx context.Context, args []string) error {
@@ -261,16 +372,20 @@ func (a *admin) agentCreate(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	if a.PeopleOut {
+		a.showSecret("Made "+ag.Address, "Key", key, "The key is shown only now.")
+		return nil
+	}
 	fmt.Printf("%s\n%s\n\nThe key is shown only now.\n", ag.Address, key)
 	return nil
 }
 
 func (a *admin) agentSuspend(ctx context.Context, args []string) error {
-	return a.withAgent(ctx, args[0], a.store.Suspend)
+	return a.did(a.withAgent(ctx, args[0], a.store.Suspend), "Stopped %s. Its key doesn't work, and it gets no mail", args[0])
 }
 
 func (a *admin) agentResume(ctx context.Context, args []string) error {
-	return a.withAgent(ctx, args[0], a.store.Resume)
+	return a.did(a.withAgent(ctx, args[0], a.store.Resume), "%s is working again", args[0])
 }
 
 func (a *admin) agentRotateKey(ctx context.Context, args []string) error {
@@ -279,12 +394,27 @@ func (a *admin) agentRotateKey(ctx context.Context, args []string) error {
 		if err != nil {
 			return err
 		}
-		fmt.Printf("%s\n\nThe key is shown only now, and the old one has stopped working.\n", key)
+		if a.PeopleOut {
+			a.showSecret("Replaced the key of "+args[0], "Key", key, "The key is shown only now, and the old one has stopped working.")
+		} else {
+			fmt.Printf("%s\n\nThe key is shown only now, and the old one has stopped working.\n", key)
+		}
 		hooks, err := a.store.Webhooks(ctx, id)
 		if err != nil {
 			return fmt.Errorf("the key was replaced, but its webhooks can't be listed: %w", err)
 		}
-		if len(hooks) > 0 {
+		if len(hooks) > 0 && a.PeopleOut {
+			a.Warn("These webhooks still work. Remove any you don't recognise.")
+			a.Space()
+			var rows [][]string
+			for _, h := range hooks {
+				rows = append(rows, []string{h.ID, fmt.Sprintf("%q", h.URL)})
+			}
+			a.Table([]string{"ID", "URL"}, rows)
+			a.Space()
+			a.Command("copyroom webhook delete " + args[0] + " <id>")
+			a.Space()
+		} else if len(hooks) > 0 {
 			fmt.Printf("\nThese webhooks still work. Remove any you don't recognise with copyroom webhook delete %s <id>:\n\n", args[0])
 			for _, h := range hooks {
 				fmt.Printf("%s  %s\n", h.ID, h.URL)
@@ -303,6 +433,10 @@ func (a *admin) webhookAdd(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	if a.PeopleOut {
+		a.showSecret("Added webhook "+w.ID, "Secret", key, "Requests are signed with the secret. It's shown only now.")
+		return nil
+	}
 	fmt.Printf("%s\n%s\n\nThe first is its id, the second the secret its requests are signed with, shown only now.\n", w.ID, key)
 	return nil
 }
@@ -316,11 +450,12 @@ func (a *admin) webhookList(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	return table("ID\tURL\tEVENTS", func(t *tabwriter.Writer) {
-		for _, w := range ws {
-			fmt.Fprintf(t, "%s\t%q\t%s\n", w.ID, w.URL, strings.Join(w.Events, ","))
-		}
-	})
+	var rows [][]string
+	for _, w := range ws {
+		rows = append(rows, []string{w.ID, fmt.Sprintf("%q", w.URL), strings.Join(w.Events, ",")})
+	}
+	a.list([]string{"ID", "URL", "EVENTS"}, rows, "No webhooks yet. To add one:", "copyroom webhook add "+args[0]+" <url>")
+	return nil
 }
 
 func (a *admin) webhookDelete(ctx context.Context, args []string) error {
@@ -328,7 +463,7 @@ func (a *admin) webhookDelete(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	return a.store.DeleteWebhook(ctx, ag.ID, args[1])
+	return a.did(a.store.DeleteWebhook(ctx, ag.ID, args[1]), "Deleted webhook %s", args[1])
 }
 
 func (a *admin) agent(ctx context.Context, address string) (store.Agent, error) {
@@ -355,12 +490,42 @@ func (a *admin) domain(ctx context.Context, name string) (store.Domain, error) {
 	return d, err
 }
 
-func table(head string, rows func(*tabwriter.Writer)) error {
-	w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(w, head)
-	rows(w)
-	return w.Flush()
+// did says that something worked, to people. Programs go by the exit status.
+func (a *admin) did(err error, format string, args ...any) error {
+	if err == nil && a.PeopleOut {
+		a.Done(format, args...)
+	}
+	return err
 }
+
+// list shows a table, or to people, what to do when there's nothing in it.
+func (a *admin) list(heads []string, rows [][]string, none, command string) {
+	if !a.PeopleOut {
+		a.Table(heads, rows)
+		return
+	}
+	a.Space()
+	if len(rows) == 0 {
+		a.Quiet("%s", none)
+		a.Command(command)
+	} else {
+		a.Table(heads, rows)
+	}
+	a.Space()
+}
+
+// showSecret shows something that can't be shown again.
+func (a *admin) showSecret(done, name, value, note string) {
+	a.Space()
+	a.Done("%s", done)
+	a.Space()
+	a.Field(name, ui.Columns(name), a.Ink().Blue(value))
+	a.Space()
+	a.Quiet("%s", note)
+	a.Space()
+}
+
+func (a *admin) print(format string, args ...any) { fmt.Fprintf(a.Out, format+"\n", args...) }
 
 func when(t *time.Time, none string) string {
 	if t == nil {

@@ -71,14 +71,6 @@ func TestSafe(t *testing.T) {
 	}
 }
 
-func TestFit(t *testing.T) {
-	for _, s := range []string{"", "short", "a much longer line than that", "日本語のとても長い件名です", "👋 hello 👋 hello 👋", "e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301"} {
-		if got := fit(s, 10); columns(got) != 10 {
-			t.Errorf("%q takes %d columns: %q", s, columns(got), got)
-		}
-	}
-}
-
 func TestFileName(t *testing.T) {
 	for in, want := range map[string]string{
 		"report.pdf":            "report.pdf",
@@ -220,7 +212,7 @@ func TestHelp(t *testing.T) {
 		t.Errorf("help lists %d of %d commands", len(Order), len(commands))
 	}
 	for _, name := range Order {
-		if h := Help(name); !strings.Contains(h, "copyroom "+commands[name].usage) || !strings.Contains(h, "--json") {
+		if h := Help(name, false); !strings.Contains(h, "copyroom "+commands[name].usage) || !strings.Contains(h, "--json") {
 			t.Errorf("%s: %s", name, h)
 		}
 	}

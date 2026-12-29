@@ -19,6 +19,7 @@ import (
 
 	"github.com/dandan002/copyroom/internal/secret"
 	"github.com/dandan002/copyroom/internal/store"
+	"github.com/dandan002/copyroom/internal/ui"
 )
 
 var commands map[string]command
@@ -74,12 +75,11 @@ func login(f *flag.FlagSet) func(*call) error {
 			return err
 		}
 		if u, _ := url.Parse(server); u.Scheme == "http" && !local(u) {
-			c.say("Careful: %s isn't encrypted, so anyone on the way can read your mail and key.", server)
+			c.Warn("Careful: %s isn't encrypted, so anyone on the way can read your mail and key.", server)
 		}
 		given := *token
-		if given == "" && c.PeopleIn {
-			fmt.Fprint(c.Err, "Join token or key: ")
-			if given, err = c.Secret(c.ctx); err != nil {
+		if given == "" && c.Asks() {
+			if given, err = c.Secret(c.ctx, "Join token or key", "msj_... or ms_..."); err != nil {
 				return err
 			}
 		} else if given == "" {
@@ -93,22 +93,38 @@ func login(f *flag.FlagSet) func(*call) error {
 		case given == "":
 			return errors.New("add --token with the join token you were given, or send a key to standard input")
 		case joined:
-			if *name == "" && c.PeopleIn {
-				fmt.Fprint(c.Err, "Name before the @: ")
-				*name = strings.TrimSpace(c.readLine())
-			}
-			if *name == "" {
-				return errors.New("add --name with the name you want before the @, such as --name billing")
-			}
-			in := map[string]string{"name": *name, "join_token": given, "display_name": *display, "description": *about}
-			// Not tried again: if the answer is lost, the name is taken.
-			if err := api.call(c.ctx, http.MethodPost, "/v1/agents", in, &a, ""); err != nil {
-				return err
+			asked := *name == "" && c.Asks()
+			for {
+				if asked {
+					if *name, err = c.Line(c.ctx, "Name before the @", "such as billing"); err != nil {
+						return err
+					}
+				}
+				if *name == "" {
+					return errors.New("add --name with the name you want before the @, such as --name billing")
+				}
+				in := map[string]string{"name": *name, "join_token": given, "display_name": *display, "description": *about}
+				// Not tried again: if the answer is lost, the name is taken.
+				done := c.Wait("Signing up")
+				err := api.call(c.ctx, http.MethodPost, "/v1/agents", in, &a, "")
+				done()
+				var no refusal
+				if asked && errors.As(err, &no) && (no.code == "name_taken" || strings.HasPrefix(no.message, "name ")) {
+					c.Failed(err)
+					continue
+				}
+				if err != nil {
+					return err
+				}
+				break
 			}
 			a.Server = server
 		default:
 			api.key = given
-			if err := api.call(c.ctx, http.MethodGet, "/v1/me", nil, &a, ""); err != nil {
+			done := c.Wait("Signing in")
+			err := api.call(c.ctx, http.MethodGet, "/v1/me", nil, &a, "")
+			done()
+			if err != nil {
 				return err
 			}
 			a.Server, a.Key = server, given
@@ -133,13 +149,13 @@ func login(f *flag.FlagSet) func(*call) error {
 			return err
 		}
 		if joined {
-			c.print("Signed up as %s", a.Address)
+			c.Done("Signed up as %s", a.Address)
 		} else {
-			c.print("Signed in as %s", a.Address)
+			c.Done("Signed in as %s", a.Address)
 		}
-		c.say("Its key is kept in %s", c.accounts().path(a.Address))
+		c.Note("Its key is kept in %s", c.accounts().path(a.Address))
 		if chosen != "" && chosen != a.Address {
-			c.say("%s is still the one used here unless you say otherwise. For this one, add --as %s, or set COPYROOM_AS=%s", chosen, a.Address, a.Address)
+			c.Note("%s is still the one used here unless you say otherwise. For this one, add --as %s, or set COPYROOM_AS=%s", chosen, a.Address, a.Address)
 		}
 		return err
 	}
@@ -175,7 +191,7 @@ func inbox(f *flag.FlagSet) func(*call) error {
 		}
 		c.rows(ms)
 		if len(ms) == 0 && !c.json {
-			c.say("Nothing here")
+			c.Note("Nothing here")
 		}
 		return nil
 	}
@@ -203,23 +219,48 @@ func (c *call) rows(ms []email) {
 			r.mark = "*"
 		}
 		rs = append(rs, r)
-		nw, ww, tw = max(nw, len(r.n)), max(ww, columns(r.who)), max(tw, len(r.when))
+		nw, ww, tw = max(nw, len(r.n)), max(ww, ui.Columns(r.who)), max(tw, len(r.when))
 	}
 	subject := 0
 	for _, r := range rs {
-		subject = max(subject, columns(r.what))
+		subject = max(subject, ui.Columns(r.what))
 	}
-	if c.PeopleOut {
-		ww = min(ww, max(12, c.Width/3))
-		subject = max(10, min(subject, c.Width-nw-ww-tw-8))
-	}
-	for _, r := range rs {
-		who, what := fit(r.who, ww), fit(r.what, subject)
-		if r.mark == "*" {
-			who, what = c.bold(who), c.bold(what)
+	if !c.PeopleOut {
+		for _, r := range rs {
+			c.print("%*s %s %s  %s  %s", nw, r.n, r.mark, ui.Fit(r.who, ww), ui.Fit(r.what, subject), r.when)
 		}
-		c.print("%*s %s %s  %s  %s", nw, r.n, r.mark, who, what, c.dim(r.when))
+		return
 	}
+	ink := c.Ink()
+	ww = min(ww, max(12, c.Width/3))
+	subject = max(10, min(subject, c.Width-nw-ww-tw-9))
+	for _, r := range rs {
+		mark, who, what := " ", ui.Fit(r.who, ww), ui.Fit(r.what, subject)
+		if r.mark == "*" {
+			mark, who, what = ink.Blue("●"), ink.Bold(who), ink.Bold(what)
+		}
+		c.print("%s %s  %s  %s  %s", mark, ink.Dim(fmt.Sprintf("%*s", nw, r.n)), who, what, ink.Dim(r.when))
+	}
+}
+
+// body is an email's text, kept to a width that's easy to read for people.
+func (c *call) body(text string) string {
+	text = strings.TrimSpace(safe(text))
+	if text == "" {
+		text = c.Ink().Dim("(no text)")
+	}
+	if !c.PeopleOut {
+		return text
+	}
+	var out []string
+	for l := range strings.SplitSeq(text, "\n") {
+		if n := min(c.Width-3, 96); ui.Columns(l) > n && n > 20 {
+			out = append(out, ui.Wrap(l, n)...)
+		} else {
+			out = append(out, l)
+		}
+	}
+	return "  " + strings.ReplaceAll(strings.Join(out, "\n"), "\n", "\n  ")
 }
 
 func or(s, otherwise string) string {
@@ -257,7 +298,11 @@ func read(f *flag.FlagSet) func(*call) error {
 				c.printJSON(m.raw)
 			default:
 				if i > 0 {
-					c.print("\n%s\n", c.dim(strings.Repeat("-", min(c.Width, 72))))
+					rule := strings.Repeat("-", 72)
+					if c.PeopleOut {
+						rule = "  " + c.Ink().Dim(strings.Repeat("─", max(min(c.Width-3, 72), 1)))
+					}
+					c.print("\n%s\n", rule)
 				}
 				c.show(m, *full)
 			}
@@ -274,7 +319,11 @@ func read(f *flag.FlagSet) func(*call) error {
 func (c *call) show(m email, full bool) {
 	field := func(name, value string) {
 		if value != "" {
-			c.print("%s %s", c.dim(fit(name, 8)), value)
+			if c.PeopleOut {
+				c.Field(name, 7, value)
+			} else {
+				c.print("%s %s", ui.Fit(name, 8), value)
+			}
 		}
 	}
 	from := line(m.From)
@@ -286,7 +335,7 @@ func (c *call) show(m email, full bool) {
 	field("Cc", line(strings.Join(m.Cc, ", ")))
 	field("Bcc", line(strings.Join(m.Bcc, ", ")))
 	field("Date", m.CreatedAt.Local().Format("Mon 2 Jan 2006, 15:04"))
-	field("Subject", c.bold(or(line(m.Subject), "(no subject)")))
+	field("Subject", c.Ink().Bold(or(line(m.Subject), "(no subject)")))
 	if m.Direction == "in" {
 		sender := "Not verified, so it could be forged"
 		if m.SenderVerified {
@@ -310,12 +359,12 @@ func (c *call) show(m email, full bool) {
 	if full || strings.TrimSpace(text) == "" {
 		text = m.Text
 	}
-	c.print("\n%s", or(strings.TrimSpace(safe(text)), c.dim("(no text)")))
+	c.print("\n%s", c.body(text))
 	if n := len(m.Attachments); n > 0 {
-		c.say("\nTo save what's attached: copyroom save %d", m.Seq)
+		c.Note("\nTo save what's attached: copyroom save %d", m.Seq)
 	}
 	if !full && len(strings.TrimSpace(m.Text)) > len(strings.TrimSpace(text))+1 {
-		c.say("\nOlder mail is quoted below this. To see it: copyroom read %d --full", m.Seq)
+		c.Note("\nOlder mail is quoted below this. To see it: copyroom read %d --full", m.Seq)
 	}
 }
 
@@ -358,7 +407,11 @@ func thread(f *flag.FlagSet) func(*call) error {
 			c.rows(t.Messages)
 			return nil
 		}
-		c.print("%s", c.bold(or(line(m.Subject), "(no subject)")))
+		lead, ink := "", c.Ink()
+		if c.PeopleOut {
+			lead = "  "
+		}
+		c.print("%s", lead+ink.Bold(or(line(m.Subject), "(no subject)")))
 		for _, m := range t.Messages {
 			who := line(or(m.FromName, m.From))
 			if m.Direction == "in" && !m.SenderVerified {
@@ -367,7 +420,7 @@ func thread(f *flag.FlagSet) func(*call) error {
 			if m.Direction == "out" && m.Status != "sent" {
 				who += " (" + outcome(m.Message) + ")"
 			}
-			c.print("\n%s  %s\n%s", c.bold(fmt.Sprintf("%d  %s", m.Seq, who)), c.dim(m.CreatedAt.Local().Format("2 Jan 2006, 15:04")), or(strings.TrimSpace(safe(or(m.NewText, m.Text))), c.dim("(no text)")))
+			c.print("\n%s%s  %s\n%s", lead, ink.Bold(fmt.Sprintf("%d  %s", m.Seq, who)), ink.Dim(m.CreatedAt.Local().Format("2 Jan 2006, 15:04")), c.body(or(m.NewText, m.Text)))
 		}
 		return nil
 	}
@@ -437,7 +490,7 @@ func wait(f *flag.FlagSet) func(*call) error {
 					return nil
 				}
 				if !c.json {
-					c.say("No new mail")
+					c.Note("No new mail")
 				}
 				return NoMail
 			}
@@ -449,12 +502,17 @@ func wait(f *flag.FlagSet) func(*call) error {
 func (c *call) patiently(api *client, q url.Values, wait time.Duration, end time.Time) ([]email, error) {
 	told := false
 	for {
+		done := func() {}
+		if wait > 0 || told {
+			done = c.WaitSince("Waiting for mail", c.began)
+		}
 		ms, err := api.list(c.ctx, q, wait)
+		done()
 		if err == nil || c.ctx.Err() != nil || !temporary(err) {
 			return ms, err
 		}
 		if !told {
-			c.say("%v. Still trying", err)
+			c.Warn("%v. Still trying", err)
 			told = true
 		}
 		pause := 10 * api.pause
@@ -508,10 +566,10 @@ func (c *call) fill(in *content, body map[string]any, text []string) error {
 	case len(text) > 0 && text[0] != "-":
 		body["text"] = text[0]
 	case in.html == "" || len(text) > 0:
-		if c.PeopleIn {
-			c.say("Write it here, then press Ctrl-D:")
+		if c.Asks() {
+			c.Note("Write it here. Ctrl-D on an empty line sends it, and Ctrl-C stops.")
 		}
-		b, err := unlessStopped(c.ctx, func() ([]byte, error) { return io.ReadAll(c.In) })
+		b, err := ui.UnlessStopped(c.ctx, func() ([]byte, error) { return io.ReadAll(c.In) })
 		if err != nil {
 			return err
 		}
@@ -547,12 +605,20 @@ func send(f *flag.FlagSet) func(*call) error {
 	return func(c *call) error {
 		var to several
 		to.Set(c.args[0])
-		if strings.TrimSpace(*subject) == "" {
+		if strings.TrimSpace(*subject) == "" && !c.Asks() {
 			return errors.New("add --subject \"what it's about\"")
 		}
 		api, err := c.client()
 		if err != nil {
 			return err
+		}
+		if strings.TrimSpace(*subject) == "" {
+			if *subject, err = c.Line(c.ctx, "Subject", ""); err != nil {
+				return err
+			}
+			if *subject == "" {
+				return errors.New("an email needs a subject")
+			}
 		}
 		body := map[string]any{"to": to, "cc": cc, "bcc": bcc, "subject": *subject}
 		if err := c.fill(in, body, c.args[1:]); err != nil {
@@ -590,11 +656,14 @@ func (c *call) post(api *client, path string, body map[string]any, in *content) 
 		key = "cli-" + rand.Text()
 	}
 	var m email
-	if err := api.call(c.ctx, http.MethodPost, path, body, &m, key); err != nil {
-		return err
-	}
-	if !in.quick {
+	done := c.Wait("Sending")
+	err := api.call(c.ctx, http.MethodPost, path, body, &m, key)
+	if err == nil && !in.quick {
 		m = c.settle(api, m)
+	}
+	done()
+	if err != nil {
+		return err
 	}
 	if c.json {
 		c.printJSON(m.raw)
@@ -611,9 +680,9 @@ func (c *call) post(api *client, path string, body map[string]any, in *content) 
 	case m.Status == "failed":
 		return fmt.Errorf("%s", strings.ToLower(outcome(m.Message)[:1])+outcome(m.Message)[1:])
 	case m.Status == "sent":
-		c.print("Sent to %s (%d)", to, m.Seq)
+		c.Done("Sent to %s (%d)", to, m.Seq)
 		for _, r := range m.Refused {
-			c.say("Refused: %s", line(r))
+			c.Warn("Refused: %s", line(r))
 		}
 	case m.Error != nil:
 		c.print("Not sent to %s yet, trying again soon: %s. To see how it went: copyroom read %d", to, line(*m.Error), m.Seq)
@@ -668,7 +737,11 @@ func save(f *flag.FlagSet) func(*call) error {
 			if c.json {
 				c.printJSON(map[string]any{"path": path, "content_type": a.ContentType, "size": len(b)})
 			} else {
-				c.print("%s", path)
+				if c.PeopleOut {
+					c.Done("Saved %s", path)
+				} else {
+					c.print("%s", path)
+				}
 			}
 		}
 		return nil
@@ -734,11 +807,15 @@ func whoami(f *flag.FlagSet) func(*call) error {
 			c.printJSON(map[string]any{"address": me.Address, "display_name": me.DisplayName, "description": me.Description, "server": a.Server})
 			return nil
 		}
-		c.print("%s", me.Address)
-		c.say("on %s", a.Server)
+		if c.PeopleOut {
+			c.Copy(me.Address)
+		} else {
+			c.print("%s", me.Address)
+		}
+		c.Note("on %s", a.Server)
 		all, _ := c.accounts().list()
 		if others := slices.DeleteFunc(all, func(s string) bool { return s == me.Address }); len(others) > 0 {
-			c.say("Also signed in here: %s", strings.Join(others, ", "))
+			c.Note("Also signed in here: %s", strings.Join(others, ", "))
 		}
 		return nil
 	}
@@ -753,7 +830,7 @@ func use(f *flag.FlagSet) func(*call) error {
 		if err := c.accounts().choose(a); err != nil {
 			return err
 		}
-		c.say("Using %s from now on", a)
+		c.Note("Using %s from now on", a)
 		return nil
 	}
 }
@@ -772,17 +849,22 @@ func logout(f *flag.FlagSet) func(*call) error {
 			return err
 		}
 		if !*yes {
-			if !c.PeopleIn {
+			if !c.Asks() {
 				return fmt.Errorf("this may be the only copy of the key for %s; add --yes to forget it", as)
 			}
-			if !c.ask(fmt.Sprintf("Forget the key for %s? This may be the only copy.", as)) {
-				return errors.New("kept")
+			forget, err := c.Confirm(c.ctx, fmt.Sprintf("Forget the key for %s? This may be the only copy.", as))
+			if err != nil {
+				return err
+			}
+			if !forget {
+				c.Note("Kept")
+				return Exit(1)
 			}
 		}
 		if err := c.accounts().remove(as); err != nil {
 			return err
 		}
-		c.say("Forgot %s", as)
+		c.Note("Forgot %s", as)
 		return nil
 	}
 }
