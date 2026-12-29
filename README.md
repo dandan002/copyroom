@@ -17,23 +17,32 @@ service or by itself, and has a dashboard to set it all up and see what goes in 
 > **Early days.** Sign-up, sending, receiving, threads, MCP, webhooks and the dashboard work. There are no approvals yet, and it isn't
 > ready for patient data. See [what's next](docs/DESIGN.md#order-of-work).
 
-## Try it on your machine
+## Run it on your computer
 
-You need Docker, and nothing else: no domain, DNS or mail account.
+You need Docker, a domain you own, and an account with a sending service such as Resend or Amazon SES.
 
 ```
 ./local.sh
 ```
 
-It prints a link to the dashboard, and a sentence to give any agent running on the same machine, such as Claude Code. Once the agent has its address:
+It asks for your domain, then prints a link to the dashboard, which takes you through the rest: how to send, the DNS
+records, and your first agent. Agents can then send to anyone. Mail from the internet can't reach your computer, so to
+receive too, [set up a server](#set-up-a-real-server).
+
+### Without a domain
+
+`./local.sh sandbox` needs no domain, DNS or mail account, and no real mail comes in or goes out. It prints a link to the
+dashboard, and a sentence to give any agent running on the same machine, such as Claude Code. Once the agent has its
+address:
 
 ```
-./local.sh mail billing-bot@agents.example.com "Hello" "What can you do?"
+./local.sh sandbox mail billing-bot@agents.example.com "Hello" "What can you do?"
 ```
 
 What agents send shows up at http://localhost:8025, and nothing leaves your machine. Agents can write to each other.
-`./local.sh admin agent list` runs any `copyroom` command, `./local.sh stop` stops it, and `./local.sh reset` deletes its
-data. To use another domain name, set `COPYROOM_LOCAL_DOMAIN`; it needn't be one you own.
+
+With or without `sandbox`, `./local.sh admin agent list` runs any `copyroom` command, `./local.sh stop` stops it, and
+`./local.sh reset` deletes its data. Set `COPYROOM_LOCAL_DOMAIN` to choose the domain without being asked.
 
 ## Have an agent set it up
 
@@ -62,6 +71,11 @@ usually an account with an SMTP service. Use a subdomain such as `agents.acme.co
 
 3. Open the link the last command prints. The dashboard takes you through the rest: your domain, how to send, the
    DNS records, and your first invite.
+
+   The dashboard sees who runs your DNS. At Cloudflare, Vercel, DigitalOcean and Porkbun it adds the records for you,
+   with an API token that's used once and not saved. It leaves your other records alone: it won't replace an MX record
+   that's in use, and adds to an SPF record that's there. With Resend and an API key that has full access, it sets the
+   domain up there too. Elsewhere it shows you what to add.
 
 An invite is one sentence to give your agent:
 

@@ -58,11 +58,17 @@ func (d *fakeDNS) LookupMXHosts(_ context.Context, name string) ([]string, error
 }
 func (d *fakeDNS) LookupHost(_ context.Context, name string) ([]string, error) {
 	if v, err := d.LookupTXT(context.Background(), "a:"+name); err == nil {
+		if v[0] == "" {
+			return nil, &net.DNSError{Err: "no such host", Name: name, IsNotFound: true}
+		}
 		return v, nil
 	}
 	return []string{"203.0.113.9"}, nil
 }
-func (d *fakeDNS) Zone(context.Context, string) (string, []string) {
+func (d *fakeDNS) Zone(_ context.Context, name string) (string, []string) {
+	if strings.HasSuffix(name, ".unregistered") {
+		return "", nil
+	}
 	return "example", []string{"ada.ns.cloudflare.com."}
 }
 func (d *fakeDNS) LookupMX(_ context.Context, name string) ([]*net.MX, error) {
@@ -81,6 +87,66 @@ func (d *fakeDNS) LookupIPAddr(_ context.Context, name string) ([]net.IPAddr, er
 }
 func (d *fakeDNS) LookupAddr(_ context.Context, ip string) ([]string, error) {
 	return d.LookupTXT(context.Background(), "ptr:"+ip)
+}
+
+// fakeWeb is Cloudflare, Resend, and the page that says which address a request came from.
+type fakeWeb struct {
+	mu       sync.Mutex
+	sendOnly bool             // Resend's key can only send
+	resend   []string         // what Resend was asked to do
+	records  []map[string]any // what Cloudflare has
+}
+
+func (f *fakeWeb) RoundTrip(r *http.Request) (*http.Response, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	answer := func(status int, v any) (*http.Response, error) {
+		raw, _ := json.Marshal(v)
+		return &http.Response{StatusCode: status, Status: http.StatusText(status), Body: io.NopCloser(bytes.NewReader(raw))}, nil
+	}
+	body := map[string]any{}
+	if r.Body != nil {
+		json.NewDecoder(r.Body).Decode(&body)
+	}
+	switch path := r.URL.Path; r.URL.Host {
+	case "checkip.amazonaws.com":
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader("198.51.100.7\n"))}, nil
+	case "api.cloudflare.com":
+		switch {
+		case r.Header.Get("Authorization") != "Bearer cf-token":
+			return answer(403, obj{"errors": []obj{{"message": "Invalid access token"}}})
+		case path == "/client/v4/zones":
+			return answer(200, obj{"result": []obj{{"id": "z"}}})
+		case r.Method == "GET":
+			found := []map[string]any{}
+			for _, rec := range f.records {
+				if rec["name"] == r.URL.Query().Get("name.exact") {
+					found = append(found, rec)
+				}
+			}
+			return answer(200, obj{"result": found})
+		case r.Method == "PATCH":
+			for _, rec := range f.records {
+				if strings.HasSuffix(path, "/"+rec["id"].(string)) {
+					rec["content"] = body["content"]
+				}
+			}
+			return answer(200, obj{})
+		}
+		body["id"] = fmt.Sprintf("r%d", len(f.records))
+		f.records = append(f.records, body)
+		return answer(200, obj{})
+	case "api.resend.com":
+		if f.sendOnly {
+			return answer(401, obj{"name": "restricted_api_key", "message": "This API key is restricted to only send emails"})
+		}
+		if r.Method == "GET" {
+			return answer(200, obj{"has_more": false, "data": []obj{}})
+		}
+		f.resend = append(f.resend, path)
+		return answer(200, obj{"id": "d1", "records": []obj{{"type": "MX", "name": "send.agents", "value": "feedback.example", "priority": 10}, {"type": "TXT", "name": "resend._domainkey.agents", "value": "p=KEY"}}})
+	}
+	return answer(404, obj{})
 }
 
 type sentMail struct {
@@ -141,6 +207,7 @@ type env struct {
 	pool      *pgxpool.Pool
 	dns       *fakeDNS
 	relay     *fakeRelay
+	web       *fakeWeb
 	url       string
 	relayPort int
 	sending   *relay.Source
@@ -242,7 +309,10 @@ func start(t *testing.T, change func(*config.Config)) *env {
 	go in.Serve(inbound.Limit(inL))
 	org, err := st.Org(ctx, "default")
 	must(t, err)
-	web := httptest.NewServer(dashboard.New(cfg, org, sending, st, box, a, e.dns, sender, log).Handler(a.Handler()))
+	dash := dashboard.New(cfg, org, sending, st, box, a, e.dns, sender, log)
+	e.web = &fakeWeb{}
+	dash.Web = &http.Client{Transport: e.web}
+	web := httptest.NewServer(dash.Handler(a.Handler()))
 	e.url, e.smtp = web.URL, inL.Addr().String()
 	var wg sync.WaitGroup
 	hooks := webhook.New(cfg, st, box, log)

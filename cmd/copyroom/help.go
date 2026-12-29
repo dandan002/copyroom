@@ -24,7 +24,8 @@ var serverHelp = []struct {
 		{"serve", "run the server", nil},
 	}},
 	{"Domains", []use{
-		{"domain add <domain>", "add a domain and show the DNS records it needs", [][2]string{{"--json", "for a program"}}},
+		{"domain add <domain>", "add a domain and show the DNS records it needs", [][2]string{{"--anyway", "even if it gets mail elsewhere, or can't be found"}, {"--json", "for a program"}}},
+		{"domain connect <domain>", "add those records at Cloudflare, Vercel, DigitalOcean or Porkbun", [][2]string{{"", "The provider's API token is asked for, or read from standard input, and not kept"}, {"--json", "for a program"}}},
 		{"domain check <domain>", "look those records up, and verify the domain if they're right", [][2]string{{"--json", "for a program"}}},
 		{"domain list", "list domains", nil},
 		{"domain catch-all <domain> <name>", "send unclaimed addresses to one agent (\"none\" to stop)", nil},

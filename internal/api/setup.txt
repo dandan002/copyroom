@@ -26,9 +26,10 @@ IP address. Replace them with the person's own.
 
 ## 1. Ask
 
-1. Is this to try it out, or for real mail? To try it, go to "On this computer". It needs no domain or accounts.
-2. Which domain? If it gets mail already, use a subdomain for the agents, such as agents.example.com: an MX record moves
+1. Which domain? They need one they own: mail can't be sent without it. If it gets mail already, use a subdomain for the agents, such as agents.example.com: an MX record moves
    all of a name's mail. Look first, with `dig +short MX example.com`.
+2. Should agents get mail from the internet too, or only send? Only sending works from the person's own computer: go to
+   "On this computer".
 3. Where should it run? If they have no preference, go by this order: a server they already have, if it has a public IP
    address and can run Docker, as it costs nothing more; AWS, if they already use it, sending through Amazon SES; or a
    small virtual server at any host that lets mail in on port 25. A home computer rarely works for real mail, since most
@@ -40,17 +41,21 @@ IP address. Replace them with the person's own.
 Then tell them the plan in a few lines: where, which names, which service, the monthly cost, and what they'll do
 themselves. Wait for their yes.
 
-## On this computer, to try it
+## On this computer, only to send
 
-It needs Docker and git.
+It needs Docker, git, the domain, and a sending service: "direct" doesn't work here.
 
     git clone https://github.com/dandan002/copyroom
     cd copyroom
-    ./local.sh
+    COPYROOM_LOCAL_DOMAIN=agents.example.com ./local.sh
 
-It prints a sign-in link to give the person, and a sentence with a join token that you can follow yourself to get an
-address. Nothing leaves the computer: what agents send shows up at http://localhost:8025. You're done here, and the
-rest of this page is for real mail.
+It prints a sign-in link to give the person. If it says that the name already gets mail or can't be found, ask them for
+another. Then go on from "7. Connect sending", through "8. Add the DNS records" and "9. The first agent". Every
+`copyroom` command below is `./local.sh admin` here, such as `./local.sh admin setup`, and the server is at
+http://localhost:8080.
+
+If the person only wants to look around, with no domain and no real mail, `./local.sh sandbox` does that. It prints a
+sentence with a join token that you can follow yourself, and what agents send shows up at http://localhost:8025.
 
 ## 2. Get a server
 
@@ -160,6 +165,7 @@ password. They can do every step below there instead, which is the way to go if 
 
     copyroom domain add agents.example.com
 
+It refuses a name that already gets mail elsewhere, and suggests a subdomain. Only add --anyway if the person says so.
 Don't create the records it lists yet. One of them depends on the next step.
 
 ## 7. Connect sending
@@ -172,7 +178,7 @@ left out:
 
 Or they can do it in the dashboard, under Sending. What each needs:
 
-- resend: an API key with sending access.
+- resend: an API key. With full access, CopyRoom can add the domain at Resend itself. With sending access, it can't.
 - postmark: a server API token.
 - sendgrid: an API key with Mail Send access.
 - mailgun: --user and the SMTP password of the sending domain.
@@ -180,7 +186,8 @@ Or they can do it in the dashboard, under Sending. What each needs:
 - other: --host, and --port, --user and --tls (starttls, tls or none) if they aren't the usual.
 - direct: nothing. It checks the name, outgoing port 25 and reverse DNS, and says what to fix.
 
-With a service, the person's domain has to be added there too, along with the DNS records it gives. Do that now.
+With a service, the person's domain has to be added there too, along with the DNS records it gives. Do that now,
+unless it's Resend with a full access key: the next step does it.
 
 ### Amazon SES
 
@@ -216,6 +223,14 @@ with the words but let them send it. To see whether it's been granted:
 Everything else can be finished while they wait.
 
 ## 8. Add the DNS records
+
+If the domain's DNS is at Cloudflare, Vercel, DigitalOcean or Porkbun, CopyRoom adds the records itself. Have the person
+run this in a terminal on the server. It shows where to make an API token, and asks for it without showing it:
+
+    sudo docker compose exec copyroom copyroom domain connect agents.example.com
+
+It leaves other records alone and says what it did with each. The dashboard has the same on the domain's page. The token
+isn't kept, so the person can delete it afterwards. For what's left, or with DNS elsewhere:
 
     copyroom domain check agents.example.com --json
 

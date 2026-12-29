@@ -14,6 +14,7 @@ var asks = map[string]func(*admin, context.Context) (string, error){
 		return a.Line(ctx, "Domain", "such as agents.example.com")
 	},
 	"domain check":     (*admin).askDomain,
+	"domain connect":   (*admin).askDomain,
 	"token create":     (*admin).askDomain,
 	"sending set":      (*admin).askService,
 	"agent suspend":    (*admin).askAgent,

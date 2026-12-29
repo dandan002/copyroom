@@ -146,13 +146,15 @@ func through(r config.Relay) string {
 	return relay.ServiceName(r)
 }
 
+var stdin = bufio.NewReader(io.LimitReader(os.Stdin, 64<<10))
+
 // readSecret takes a password from standard input, never from an argument, where other programs and the shell's history
 // would see it.
 func (a *admin) readSecret(ctx context.Context, name string) (string, error) {
 	if a.Asks() {
 		return a.Secret(ctx, name, "")
 	}
-	line, err := bufio.NewReader(io.LimitReader(os.Stdin, 64<<10)).ReadString('\n')
+	line, err := stdin.ReadString('\n')
 	if err != nil && err != io.EOF {
 		return "", err
 	}

@@ -50,7 +50,7 @@ func Progress(ctx context.Context, st *store.Store, cfg config.Config, sending c
 	name := Step{ID: "name", Title: "Public name"}
 	if cfg.Hostname == "localhost" {
 		name.Now = "only this machine can reach it"
-		name.Do = "Put COPYROOM_HOSTNAME=<name> in .env, with a name that points to this server, and start it again. Skip this if you're only trying CopyRoom out."
+		name.Do = "To get mail from the internet, run CopyRoom on a server with a public IP address and put COPYROOM_HOSTNAME=<name> in its .env. Agents here can send without it."
 	} else if ips, err := dns.LookupHost(ctx, cfg.Hostname); err != nil || len(ips) == 0 {
 		name.Now = cfg.Hostname + " doesn't point anywhere yet"
 		name.Do = "Add an A record for " + cfg.Hostname + " with this server's public IP address."
@@ -59,7 +59,7 @@ func Progress(ctx context.Context, st *store.Store, cfg config.Config, sending c
 	}
 
 	domain := Step{ID: "domain", Title: "Domain", Done: len(domains) > 0, Now: "none added", Do: "copyroom domain add <domain>"}
-	records := Step{ID: "dns", Title: "DNS records", Done: t.Verified > 0, Now: "waiting for a domain", Do: "copyroom domain check <domain>"}
+	records := Step{ID: "dns", Title: "DNS records", Done: t.Verified > 0, Now: "waiting for a domain", Do: "copyroom domain connect <domain>"}
 	invite := Step{ID: "agent", Title: "First agent", Done: t.Agents > 0, Now: "none yet", Do: "copyroom token create <domain> --uses 1 --expires 24h"}
 	if len(domains) > 0 {
 		var all, waiting []string
@@ -76,7 +76,7 @@ func Progress(ctx context.Context, st *store.Store, cfg config.Config, sending c
 		records.Now = "found"
 		if len(waiting) > 0 {
 			records.Now = "waiting for " + strings.Join(waiting, ", ")
-			records.Do = "copyroom domain check " + waiting[0]
+			records.Do = "copyroom domain connect " + waiting[0]
 		}
 		if use == "" {
 			use = all[0]
@@ -94,7 +94,11 @@ func Progress(ctx context.Context, st *store.Store, cfg config.Config, sending c
 		send.Now = relay.ServiceName(sending)
 	}
 
-	s.Steps, s.Done = []Step{name, domain, send, records, invite}, true
+	s.Steps, s.Done = []Step{domain, name, send, records, invite}, true
+	if cfg.Hostname == "localhost" {
+		// The others come first: they're enough to send.
+		s.Steps = []Step{domain, send, records, invite, name}
+	}
 	for i := range s.Steps {
 		if s.Steps[i].Done {
 			s.Steps[i].Do = ""
