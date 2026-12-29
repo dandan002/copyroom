@@ -56,6 +56,16 @@ services:
     volumes:
       - caddy:/data
 
+  # Serves the API to the internet from a computer that it can't reach, such as one at home. ./setup.sh turns it on.
+  tunnel:
+    image: cloudflare/cloudflared:2026.9.3
+    profiles: [tunnel]
+    restart: unless-stopped
+    logging: *logs
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${COPYROOM_TUNNEL_TOKEN:-}
+
 volumes:
   data:
   db:

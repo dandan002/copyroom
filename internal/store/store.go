@@ -133,9 +133,11 @@ type Domain struct {
 	VerifiedAt      *time.Time `db:"verified_at"`
 	CatchAllAgentID *string    `db:"catch_all_agent_id"`
 	RecordsWrong    int        `db:"records_wrong"` // DNS records missing or different, last time they were looked at
+	// ServiceRecords are what the service that receives mail for this server asks for, if one does.
+	ServiceRecords []ServiceRecord `db:"service_records"`
 }
 
-const domainCols = `id::text, org_id::text, name, verify_token, dkim_selector, dkim_key_sealed, dkim_public, verified_at, catch_all_agent_id::text, records_wrong`
+const domainCols = `id::text, org_id::text, name, verify_token, dkim_selector, dkim_key_sealed, dkim_public, verified_at, catch_all_agent_id::text, records_wrong, service_records`
 
 func (s *Store) AddDomain(ctx context.Context, d Domain) error {
 	tag, err := s.pool.Exec(ctx, `insert into domains (org_id, name, verify_token, dkim_selector, dkim_key_sealed, dkim_public) values ($1, $2, $3, $4, $5, $6) on conflict do nothing`,

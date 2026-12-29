@@ -43,7 +43,7 @@ func (a *admin) domainConnect(ctx context.Context, args []string) error {
 		}
 	}
 	done = a.Wait("Adding records at " + host.Name)
-	c, err := ops.Connect(ctx, dns.NewClient(), a.store, names, a.cfg.Hostname, a.sending.Get(), d, token, secret)
+	c, err := ops.Connect(ctx, dns.NewClient(), a.store, names, a.cfg.MX(), a.sending.Get(), d, token, secret)
 	done()
 	if err != nil {
 		return err

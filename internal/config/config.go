@@ -47,6 +47,9 @@ type Config struct {
 	Proxy string
 	// Dashboard is whether to serve the web pages for whoever runs the server.
 	Dashboard bool
+	// ViaResend is for a computer the internet can't reach, such as one at home: Resend receives its mail, and it's
+	// fetched from there. Otherwise mail comes straight to SMTPAddr.
+	ViaResend bool
 	// Sandbox is for looking around on one machine. Only it runs without a public name, and no real mail comes or goes.
 	Sandbox bool
 }
@@ -61,6 +64,26 @@ type Relay struct {
 	TLS string
 	// SPF overrides the SPF record suggested for a domain.
 	SPF string
+}
+
+// MX is the name MX records point to, or "" if that's for Resend to say.
+func (c Config) MX() string {
+	if c.ViaResend {
+		return ""
+	}
+	return c.Hostname
+}
+
+// Private is whether only this computer can reach the API, which is allowed when its mail comes in through Resend.
+func (c Config) Private() bool { return loopback(c.BaseURL) }
+
+func loopback(address string) bool {
+	u, err := url.Parse(address)
+	if err != nil {
+		return false
+	}
+	ip, _ := netip.ParseAddr(u.Hostname())
+	return u.Hostname() == "localhost" || ip.IsLoopback()
 }
 
 func (r Relay) Enabled() bool { return r.Direct || r.Host != "" }
@@ -173,6 +196,16 @@ func FromEnv() (Config, error) {
 	if c.Relay.Direct && c.Relay.Host != "" {
 		return c, fmt.Errorf("COPYROOM_SEND_DIRECT sends without a service, so COPYROOM_RELAY_HOST can't be set too")
 	}
+	switch v := env("COPYROOM_RECEIVE", "here"); v {
+	case "here":
+	case "resend":
+		c.ViaResend = !c.Sandbox
+	default:
+		return c, fmt.Errorf("COPYROOM_RECEIVE must be here or resend, not %q", v)
+	}
+	if c.Relay.Direct && c.ViaResend {
+		return c, fmt.Errorf("COPYROOM_SEND_DIRECT needs a server the internet can reach, and COPYROOM_RECEIVE=resend is for one it can't")
+	}
 	if c.Relay.Direct && c.Sandbox {
 		return c, fmt.Errorf("COPYROOM_SEND_DIRECT sends real mail, which the sandbox doesn't")
 	}
@@ -184,7 +217,7 @@ func FromEnv() (Config, error) {
 	c.BaseURL = strings.TrimRight(env("COPYROOM_BASE_URL", "https://"+c.Hostname), "/")
 	if u, err := url.Parse(c.BaseURL); err != nil || u.Hostname() == "" {
 		return c, fmt.Errorf("COPYROOM_BASE_URL must be a whole address, such as https://mail.acme.com")
-	} else if ip, _ := netip.ParseAddr(u.Hostname()); !c.Sandbox && (u.Hostname() == "localhost" || ip.IsLoopback()) {
+	} else if c.Private() && !c.Sandbox && !c.ViaResend {
 		return c, fmt.Errorf("COPYROOM_BASE_URL is %s, which only this machine can reach. Leave it out to use https://%s", c.BaseURL, c.Hostname)
 	}
 	switch c.Relay.TLS {

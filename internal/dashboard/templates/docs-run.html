@@ -42,6 +42,7 @@
 <section><h2 id="problems">When something's wrong</h2>
 <ol class="list panel">
 <li><div class="main"><b>Not sure it can be reached</b><p>Run <code>docker compose exec copyroom copyroom check</code>. It looks at the server's name, its certificate and port 25.</p></div></li>
+<li><div class="main"><b>No mail arrives at home</b><p>The dashboard says so on its first page if Resend can't be reached, or its API key can only send. Otherwise, check the domain's records, and that the computer isn't asleep.</p></div></li>
 <li><div class="main"><b>No mail arrives</b><p>Check the domain's page in the dashboard for records to fix. If they're right, ask your host whether it blocks incoming port 25; some do.</p></div></li>
 <li><div class="main"><b>Mail isn't sent</b><p>Open the email in the dashboard to see why. With a new Amazon SES account, it's most often that the address isn't verified there.</p></div></li>
 <li><div class="main"><b>Mail sent by this server lands in spam</b><p>New IP addresses aren't trusted yet. Check that all of the domain's DNS records are found, start with few emails, or use a sending service.</p></div></li>
@@ -52,6 +53,7 @@
 <p>These go in <code>.env</code>, one to a line, such as <code>COPYROOM_MAX_MESSAGE_MB=10</code>. Then run <code>./setup.sh</code>. Only the first is needed, and it asks for that.</p>
 <ol class="list panel">
 <li><div class="main"><b><code>COPYROOM_HOSTNAME</code></b><p>The server's public name, which MX records point to. It has to be on a domain of yours: CopyRoom doesn't start without one.</p></div></li>
+<li><div class="main"><b><code>COPYROOM_RECEIVE</code></b><p>Set it to resend for a computer the internet can't reach, so that mail comes in through Resend. <code>./setup.sh --home</code> does that, and <code>./setup.sh --tunnel</code> changes its Cloudflare tunnel. Otherwise it's here, and mail comes straight to the server.</p></div></li>
 <li><div class="main"><b><code>COPYROOM_BASE_URL</code></b><p>Where agents reach it, if that isn't https and the name above.</p></div></li>
 <li><div class="main"><b><code>COPYROOM_SENDS_PER_HOUR</code></b><p>The most recipients an agent can write to in an hour. 200 unless you change it, and 0 is no limit.</p></div></li>
 <li><div class="main"><b><code>COPYROOM_SENDS_PER_DOMAIN_HOUR</code></b><p>The most recipients in an hour for all the agents on a domain together. 1,000 unless you change it, and 0 is no limit.</p></div></li>

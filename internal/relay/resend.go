@@ -26,16 +26,27 @@ var ErrSendOnly = errors.New("Resend's API key can only send, so it can't add th
 const resendAPI = "https://api.resend.com/domains"
 
 type resendDomain struct {
-	ID, Name string
-	Records  []struct {
-		Type, Name, Value string
-		Priority          int
+	ID, Name     string
+	Capabilities struct{ Receiving string }
+	Records      []struct {
+		Record, Type, Name, Value, Status string
+		Priority                          int
 	}
 }
 
-// Register adds a domain at the sending service, unless it's there, and returns the records it wants. Once those are
-// made, verify has the service look for them.
-func Register(ctx context.Context, client *http.Client, r config.Relay, domain string) (records []dns.Record, verify func(context.Context) error, err error) {
+// Registered is a domain at the sending service.
+type Registered struct {
+	// Records are those it wants.
+	Records []dns.Record
+	// Verified is whether it has found them all.
+	Verified bool
+	// Verify has it look for them.
+	Verify func(context.Context) error
+}
+
+// Register adds a domain at the sending service, unless it's there. With receive, the service also takes in the
+// domain's mail.
+func Register(ctx context.Context, client *http.Client, r config.Relay, domain string, receive bool) (Registered, error) {
 	call := func(ctx context.Context, method, address string, body, into any) error {
 		return resend(ctx, client, r.Pass, method, address, body, into)
 	}
@@ -46,7 +57,7 @@ func Register(ctx context.Context, client *http.Client, r config.Relay, domain s
 			Data    []resendDomain
 		}
 		if err := call(ctx, "GET", resendAPI+"?limit=100"+after, nil, &page); err != nil {
-			return nil, nil, err
+			return Registered{}, err
 		}
 		for _, have := range page.Data {
 			if strings.EqualFold(have.Name, domain) {
@@ -58,35 +69,53 @@ func Register(ctx context.Context, client *http.Client, r config.Relay, domain s
 		}
 		after = "&after=" + url.QueryEscape(page.Data[len(page.Data)-1].ID)
 	}
-	if d.ID != "" {
-		err = call(ctx, "GET", resendAPI+"/"+url.PathEscape(d.ID), nil, &d)
+	both := map[string]string{"sending": "enabled", "receiving": "enabled"}
+	var err error
+	if d.ID == "" {
+		add := map[string]any{"name": domain}
+		if receive {
+			add["capabilities"] = both
+		}
+		err = call(ctx, "POST", resendAPI, add, &d)
 	} else {
-		err = call(ctx, "POST", resendAPI, map[string]string{"name": domain}, &d)
+		at := resendAPI + "/" + url.PathEscape(d.ID)
+		if err = call(ctx, "GET", at, nil, &d); err == nil && receive && d.Capabilities.Receiving != "enabled" {
+			if err = call(ctx, "PATCH", at, map[string]any{"capabilities": both}, nil); err == nil {
+				id := d.ID
+				d = resendDomain{ID: id}
+				err = call(ctx, "GET", at, nil, &d)
+			}
+		}
 	}
 	if err != nil {
-		return nil, nil, err
+		return Registered{}, err
 	}
+	out := Registered{Verified: len(d.Records) > 0, Verify: func(ctx context.Context) error {
+		return call(ctx, "POST", resendAPI+"/"+url.PathEscape(d.ID)+"/verify", nil, nil)
+	}}
 	for _, rec := range d.Records {
-		out := dns.Record{Type: rec.Type, Name: resendName(rec.Name, domain), Value: strings.TrimSuffix(rec.Value, "."), Why: "lets Resend send for the domain"}
-		switch rec.Type {
-		case "MX":
-			out.Value = fmt.Sprintf("%d %s", rec.Priority, out.Value)
-		case "TXT", "CNAME":
-		default:
+		if rec.Value == "" || rec.Type != "MX" && rec.Type != "TXT" && rec.Type != "CNAME" {
 			continue
 		}
-		if rec.Value != "" {
-			records = append(records, out)
+		out.Verified = out.Verified && rec.Status == "verified"
+		one := dns.Record{Type: rec.Type, Name: resendName(rec.Name, domain), Value: strings.Trim(strings.TrimSuffix(rec.Value, "."), `"`), Why: "lets Resend send for the domain"}
+		if rec.Type == "MX" {
+			one.Value = fmt.Sprintf("%d %s", rec.Priority, one.Value)
+			if one.Name == domain {
+				one.Why = "receives mail"
+			}
 		}
+		out.Records = append(out.Records, one)
 	}
-	return records, func(ctx context.Context) error {
-		return call(ctx, "POST", resendAPI+"/"+url.PathEscape(d.ID)+"/verify", nil, nil)
-	}, nil
+	return out, nil
 }
 
 // resendName is a record's whole name. Resend leaves off the registered domain: for agents.acme.com it says send.agents.
 func resendName(name, domain string) string {
 	name = strings.TrimSuffix(name, ".")
+	if name == "" || name == "@" {
+		return domain
+	}
 	if name == domain || strings.HasSuffix(name, "."+domain) {
 		return name
 	}
@@ -120,7 +149,7 @@ func resend(ctx context.Context, client *http.Client, key, method, address strin
 		return fmt.Errorf("couldn't reach Resend: %w", err)
 	}
 	defer res.Body.Close()
-	raw, err := io.ReadAll(io.LimitReader(res.Body, 4<<20))
+	raw, err := io.ReadAll(io.LimitReader(res.Body, 128<<20))
 	if err != nil {
 		return fmt.Errorf("couldn't reach Resend: %w", err)
 	}

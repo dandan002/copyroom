@@ -173,7 +173,7 @@ func (a *admin) domainJSON(d store.Domain, checks []dns.Check, verified bool) er
 		Found    string `json:"found,omitempty"`
 	}
 	var records []record
-	for i, r := range dns.Records(d, a.cfg.Hostname, a.sending.Get()) {
+	for i, r := range dns.Records(d, a.cfg.MX(), a.sending.Get()) {
 		out := record{Type: r.Type, Name: r.Name, Value: r.Value, Required: r.Required, Why: r.Why}
 		if checks != nil {
 			out.OK, out.Found = &checks[i].OK, checks[i].Found

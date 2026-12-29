@@ -57,8 +57,20 @@ func (r Reach) Name(ctx context.Context, cfg config.Config) Step {
 	return s
 }
 
-// All is the name, and whether the server that's running answers there.
+// All is the name, and whether the server that's running answers there. A computer that isn't reached directly only has
+// a web address to look at.
 func (r Reach) All(ctx context.Context, cfg config.Config) []Step {
+	if cfg.ViaResend {
+		mail := Step{ID: "mail", Title: "Incoming mail", Done: true, Now: "comes through Resend, so no port has to be open"}
+		if cfg.Private() {
+			return []Step{{ID: "https", Title: "Web address", Done: true, Now: cfg.BaseURL + ", on this computer only"}, mail}
+		}
+		web := r.https(ctx, cfg)
+		if !web.Done {
+			web.Do = "In Cloudflare, open the tunnel and check that it's connected, and that it has " + cfg.Hostname + " as a public hostname, for http://copyroom:8080. To see what the tunnel says: docker compose logs tunnel"
+		}
+		return []Step{web, mail}
+	}
 	steps := make([]Step, 3)
 	var wg sync.WaitGroup
 	for i, check := range []func(context.Context, config.Config) Step{r.Name, r.https, r.mail} {

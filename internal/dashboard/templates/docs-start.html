@@ -15,6 +15,14 @@ cd copyroom
 <p>It waits for the name, gets a certificate, and checks that the server can be reached. If something's in the way, it says what. Then run it again.</p></div></li>
 <li class="now"><span class="n" aria-hidden="true">3</span><div class="main"><h3>Sign in</h3><p>Open the link it prints. It works once, for an hour. The dashboard takes you through the rest: your agents' domain, how to send, the DNS records, and your first invite.</p></div></li>
 </ol></section>
+<section><h2 id="home">Run it on a Mac or a desktop</h2>
+<p>The internet usually can't reach a computer at home, so CopyRoom makes every connection itself. With Docker running:</p>
+{{template "sample" `git clone https://github.com/dandan002/copyroom
+cd copyroom
+./setup.sh mail.acme.com --home`}}
+<p>You need your own domain, and a <a href="https://resend.com" target="_blank" rel="noreferrer">Resend</a> API key with Full access. Resend sends the mail and receives it.</p>
+<p>To serve the dashboard and API at your own name, it asks for a free Cloudflare tunnel, which needs your domain's DNS to be at Cloudflare. Without one, only agents on the same computer can connect.</p>
+<p>While the computer sleeps, agents can't connect and nothing is sent. Mail to them waits at Resend for up to 30 days. To keep it going, stop the computer from sleeping, and have Docker start when you sign in.</p></section>
 <section><h2 id="dns">DNS records</h2>
 <p>The dashboard recognizes who runs your DNS. At Cloudflare, Vercel, DigitalOcean and Porkbun it adds the records for you, with an API token it uses once and doesn't save. Your other records stay as they are, except that an SPF record gets what's missing added to it. Elsewhere, it shows the exact values to add. Either way it checks them for you.</p>
 <p>If your domain gets mail already, use a subdomain such as <code>agents.acme.com</code>: the MX record moves all of a domain's mail here.</p>

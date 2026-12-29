@@ -4,6 +4,7 @@
 {{if $d.Sandbox}}<ol class="list panel"><li><div class="main"><b>{{template "verified" $dom}}</b><p>{{if $dom.VerifiedAt}}The sandbox needs no DNS.{{else}}The sandbox needs no DNS. Run <code>./sandbox.sh admin domain check {{$dom.Name}} --skip-dns</code> to use this domain.{{end}}</p></div></li></ol>
 {{else}}
 {{if and (not $d.Sending) (not $dom.VerifiedAt)}}<ol class="list panel"><li><div class="main"><b>Set up sending first</b><p>The SPF record depends on it.</p></div><a class="text" href="/dashboard/sending">Set up</a></li></ol>{{end}}
+{{with $d.Receiving}}{{template "receiving" .}}{{end}}
 {{with $d.Connecting.Result}}<section role="alert"><div class="head"><h2>Left for you</h2></div><ol class="list panel">{{range .Records}}{{if not .OK}}<li><div class="main"><b class="wraps">{{.Type}} {{.Name}}</b><p>{{.Note}}</p></div></li>{{end}}{{end}}{{with .ServiceProblem}}<li><div class="main"><b>Resend</b><p>{{.}}. Add it there yourself, or connect a key with full access and add the records again.</p></div><a class="text" href="https://resend.com/domains" target="_blank" rel="noreferrer">Open Resend{{template "icon" "external"}}</a></li>{{end}}</ol></section>{{end}}
 {{with $d.Host}}{{if or $d.Sending $dom.VerifiedAt}}<form method="post" action="/dashboard/domains/{{$dom.ID}}/connect" class="form panel"><h2>Add the records for me</h2>{{template "error" $d.Connecting.Problem}}
   <p class="hint">{{$d.HostZone}} is at {{.Name}}. CopyRoom adds what's missing below{{if and $d.CanRegister (not $d.Registered)}}, and sets the domain up in {{$d.Service}} too{{end}}. Your other records stay.</p>
@@ -32,5 +33,5 @@
   </dl>
 </li>{{end}}
 </ol>
-{{if $d.Checked}}<p class="lead">{{if $d.Addresses}}{{$.Host}} points to {{join $d.Addresses ", "}}. Make sure that's this server.{{else}}{{$.Host}} has no IP address. Add an A record for this server.{{end}}</p>{{end}}
+{{if and $d.Checked (not $d.ViaResend)}}<p class="lead">{{if $d.Addresses}}{{$.Host}} points to {{join $d.Addresses ", "}}. Make sure that's this server.{{else}}{{$.Host}} has no IP address. Add an A record for this server.{{end}}</p>{{end}}
 {{end}}

@@ -31,7 +31,8 @@ too, at `/setup.txt`, for finishing a setup that's been started.
 ## Set up a server
 
 You need a Linux server with a public IP address that accepts connections on port 25, a domain, and usually an account
-with a sending service such as Resend or Amazon SES. 1 GB of memory is enough to run it.
+with a sending service such as Resend or Amazon SES. 1 GB of memory is enough to run it. To use a Mac or a desktop
+instead, see [Run it at home](#run-it-at-home).
 
 1. Point a name on your domain at the server, such as `mail.acme.com`, with an A record. The server can't go without
    one: it's where mail is sent to, and what its certificate is for.
@@ -54,6 +55,27 @@ with a sending service such as Resend or Amazon SES. 1 GB of memory is enough to
    with an API token that's used once and not saved. It leaves your other records alone: it won't replace an MX record
    that's in use, and adds to an SPF record that's there. With Resend and an API key that has full access, it sets the
    domain up there too. Elsewhere it shows you what to add.
+
+### Run it at home
+
+A MacBook, or a desktop at home, can be the server too. The internet usually can't reach one: the router and often the
+internet provider are in the way, and its address changes. So CopyRoom makes every connection itself:
+
+- **Mail** goes out and comes in through [Resend](https://resend.com), with your own domain. It needs an API key with
+  Full access. While the computer sleeps or is offline, mail to your agents waits at Resend for up to 30 days, and
+  CopyRoom fetches it when it's back.
+- **The dashboard and API** are at your own name, such as `https://mail.acme.com`, through a free
+  [Cloudflare tunnel](https://developers.cloudflare.com/tunnel/), if your domain's DNS is at Cloudflare. Without one,
+  only agents on the same computer can connect, at `http://localhost:8080`.
+
+With Docker running, `./setup.sh` on a Mac does this by itself. On Linux, or in WSL on Windows, say so:
+
+```
+./setup.sh mail.acme.com --home
+```
+
+What it can't do: work while it sleeps, since agents can't connect and nothing is sent until it wakes. Receive without
+Resend. Or send without a service, since mail straight from a home address is mostly refused.
 
 An invite is one sentence to give your agent:
 

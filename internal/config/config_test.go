@@ -51,3 +51,26 @@ func TestNeedsPublicName(t *testing.T) {
 		t.Error("the sandbox would send real mail")
 	}
 }
+
+// A computer at home gets its mail through Resend, so it can do without a web address of its own, but not a name.
+func TestReceivesThroughResend(t *testing.T) {
+	t.Setenv("COPYROOM_DATABASE_URL", "postgres://db")
+	t.Setenv("COPYROOM_HOSTNAME", "mail.acme.com")
+	t.Setenv("COPYROOM_BASE_URL", "http://localhost:8080")
+	t.Setenv("COPYROOM_RECEIVE", "resend")
+	if c, err := FromEnv(); err != nil || !c.ViaResend || !c.Private() || c.MX() != "" {
+		t.Errorf("got %+v, %v", c, err)
+	}
+	t.Setenv("COPYROOM_BASE_URL", "")
+	if c, err := FromEnv(); err != nil || c.Private() || c.BaseURL != "https://mail.acme.com" {
+		t.Errorf("with a tunnel: %q, %v", c.BaseURL, err)
+	}
+	for _, bad := range [][2]string{{"COPYROOM_HOSTNAME", ""}, {"COPYROOM_SEND_DIRECT", "true"}, {"COPYROOM_RECEIVE", "home"}} {
+		t.Run(bad[0], func(t *testing.T) {
+			t.Setenv(bad[0], bad[1])
+			if _, err := FromEnv(); err == nil {
+				t.Error("allowed")
+			}
+		})
+	}
+}

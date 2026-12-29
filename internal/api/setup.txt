@@ -31,16 +31,37 @@ IP address. Replace them with the person's own.
    record moves all of a name's mail. Look first, with `dig +short MX example.com`.
 2. Where should it run? If they have no preference, go by this order: a server they already have, if it has a public IP
    address and can run Docker, as it costs nothing more; AWS, if they already use it, sending through Amazon SES; or a
-   small virtual server at any host that lets mail in on port 25. Not their own computer: the internet can't find it, and
-   most home connections block port 25. Nor places that only run websites or functions, such as Vercel, Netlify or
-   Cloudflare Workers: mail doesn't come over HTTP.
+   small virtual server at any host that lets mail in on port 25. Or their own
+   Mac or desktop, which costs nothing but only works while it's awake: see "On a computer at home". Not places that
+   only run websites or functions, such as Vercel, Netlify or Cloudflare Workers: mail doesn't come over HTTP.
 3. How should mail go out? A sending service is the safer choice, as mail from a new server often lands in spam. Use one
    they already have, or Amazon SES on AWS. "direct" uses no service, but needs outgoing port 25 and reverse DNS.
 
 Then tell them the plan in a few lines: where, which names, which service, the monthly cost, and what they'll do
 themselves. Wait for their yes.
 
-If they only want to look around first, with no domain and no real mail, `./sandbox.sh` in the repository does that on any
+## On a computer at home
+
+The internet usually can't reach one, so it makes every connection itself. It needs Docker and git, a domain, and a
+Resend account, whose API key must have Full access: Resend sends the mail, receives it, and keeps it for up to 30 days
+while the computer is asleep or offline.
+
+    git clone https://github.com/dandan002/copyroom
+    cd copyroom
+    ./setup.sh mail.example.com --home
+
+Have the person run the last one in their own terminal. It asks for the token of a Cloudflare tunnel, which serves the
+dashboard and API at https://mail.example.com and needs the domain's DNS to be at Cloudflare. They can go without: then
+only agents on the same computer can connect, at http://localhost:8080, and email works all the same. If you run it
+yourself, with no terminal, it goes without. `./setup.sh --tunnel` asks again.
+
+Then go on from "5. Sign the person in". In step 7, connect resend. The server adds the domain there by itself, and step
+8 lists the records Resend wants along with the rest. Leave out `sudo` if Docker doesn't need it. For step 10, there's no
+port 25 to check: `copyroom setup` says if mail can't come in.
+
+## Look around first
+
+If they only want to look around, with no domain and no real mail, `./sandbox.sh` in the repository does that on any
 machine with Docker. It prints a sentence with a join token that you can follow yourself, and what agents send shows up
 at http://localhost:8025. It can't be turned into a real server later.
 

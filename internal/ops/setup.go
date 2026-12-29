@@ -50,9 +50,14 @@ func Progress(ctx context.Context, st *store.Store, cfg config.Config, sending c
 	name := Step{ID: "name", Title: "Public name"}
 	if cfg.Sandbox {
 		name.Done, name.Now = true, "not needed in the sandbox"
+	} else if cfg.Private() {
+		name.Done, name.Now = true, "only for agents on this computer. ./setup.sh --tunnel changes that"
 	} else if ips, err := dns.LookupHost(ctx, cfg.Hostname); err != nil || len(ips) == 0 {
 		name.Now = cfg.Hostname + " doesn't point anywhere yet"
 		name.Do = "Add an A record for " + cfg.Hostname + " with this server's public IP address."
+		if cfg.ViaResend {
+			name.Do = "In Cloudflare, add " + cfg.Hostname + " to the tunnel as a public hostname, for http://copyroom:8080."
+		}
 	} else {
 		name.Done, name.Now = true, cfg.Hostname+" points to "+strings.Join(ips, ", ")
 	}
@@ -94,6 +99,22 @@ func Progress(ctx context.Context, st *store.Store, cfg config.Config, sending c
 	}
 
 	s.Steps, s.Done = []Step{domain, name, send, records, invite}, true
+	if cfg.ViaResend {
+		if !send.Done {
+			s.Steps[2].Do = "copyroom sending set resend"
+		}
+		problem, err := Receiving(ctx, st, cfg)
+		if err != nil {
+			return s, err
+		}
+		receive := Step{ID: "receiving", Title: "Receiving", Done: problem == "" && len(domains) > 0, Now: "through Resend", Do: "Connect Resend with an API key that has full access: copyroom sending set resend"}
+		if len(domains) == 0 {
+			receive.Now, receive.Do = "waiting for a domain", "copyroom domain add <domain>"
+		} else if problem != "" {
+			receive.Now = problem
+		}
+		s.Steps = append(s.Steps[:3:3], receive, records, invite)
+	}
 	for i := range s.Steps {
 		if s.Steps[i].Done {
 			s.Steps[i].Do = ""
@@ -102,6 +123,18 @@ func Progress(ctx context.Context, st *store.Store, cfg config.Config, sending c
 		}
 	}
 	return s, nil
+}
+
+// Receiving is what keeps mail from coming in through Resend, or "" if nothing does or that's not how it comes.
+func Receiving(ctx context.Context, st *store.Store, cfg config.Config) (string, error) {
+	if !cfg.ViaResend {
+		return "", nil
+	}
+	said, err := st.Setting(ctx, store.ReceiveProblem)
+	if errors.Is(err, store.ErrNotFound) {
+		return "", nil
+	}
+	return string(said), err
 }
 
 // SetSending has mail go out this way from now on, once it's shown to work.

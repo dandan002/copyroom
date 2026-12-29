@@ -113,7 +113,7 @@ func (a *admin) dashboard(ctx context.Context, _ []string) error {
 func (a *admin) domainAdd(ctx context.Context, args []string) error {
 	if !a.anyway {
 		done := a.Wait("Looking it up")
-		doubt, ok := errors.AsType[ops.Doubt](ops.Consider(ctx, &dns.Net{}, a.cfg.Hostname, args[0]))
+		doubt, ok := errors.AsType[ops.Doubt](ops.Consider(ctx, &dns.Net{}, a.cfg.MX(), args[0]))
 		done()
 		if ok && a.Asks() && !a.json {
 			name, err := a.settle(ctx, args[0], doubt)
@@ -140,7 +140,7 @@ func (a *admin) domainAdd(ctx context.Context, args []string) error {
 		return nil
 	}
 	fmt.Printf("Added %s. Create these DNS records:\n\n", d.Name)
-	for _, r := range dns.Records(d, a.cfg.Hostname, a.sending.Get()) {
+	for _, r := range dns.Records(d, a.cfg.MX(), a.sending.Get()) {
 		printRecord(r)
 	}
 	if a.sending.Get().IsSES() {
@@ -195,7 +195,7 @@ func (a *admin) showAdded(ctx context.Context, d store.Domain) {
 	a.Space()
 	a.Text("%s", create)
 	a.Space()
-	for _, r := range dns.Records(d, a.cfg.Hostname, a.sending.Get()) {
+	for _, r := range dns.Records(d, a.cfg.MX(), a.sending.Get()) {
 		a.showRecord(ui.Todo, dns.Check{Record: r})
 	}
 	if a.sending.Get().IsSES() {
@@ -269,7 +269,7 @@ func (a *admin) domainCheck(ctx context.Context, args []string) error {
 		return nil
 	}
 	done := a.Wait("Looking up DNS records")
-	checks, ok := dns.CheckAll(ctx, &dns.Net{}, d, a.cfg.Hostname, a.sending.Get())
+	checks, ok := dns.CheckAll(ctx, &dns.Net{}, d, a.cfg.MX(), a.sending.Get())
 	done()
 	if a.json {
 		if err := a.domainJSON(d, checks, ok); err != nil {

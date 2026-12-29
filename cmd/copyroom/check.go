@@ -26,7 +26,7 @@ func (a *admin) check(ctx context.Context, _ []string) error {
 		Dial:  (&net.Dialer{Timeout: 10 * time.Second}).DialContext,
 	}
 	look := func() []ops.Step {
-		if a.nameOnly {
+		if a.nameOnly && !a.cfg.ViaResend {
 			return []ops.Step{reach.Name(ctx, a.cfg)}
 		}
 		return reach.All(ctx, a.cfg)

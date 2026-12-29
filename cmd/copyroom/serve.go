@@ -62,6 +62,10 @@ func serve(ctx context.Context, cfg config.Config, st *store.Store, box *secret.
 	var wg sync.WaitGroup
 	wg.Go(func() { a.Run(ctx, hooks.Wake) })
 	wg.Go(func() { hooks.Run(ctx) })
+	if cfg.ViaResend {
+		pickup := inbound.NewPickup(cfg, st, sending.Get, &http.Client{Timeout: 3 * time.Minute}, net.DefaultResolver, log)
+		wg.Go(func() { pickup.Run(ctx) })
+	}
 	wg.Go(func() { verifyDomains(ctx, cfg, sending, resolver, st, log) })
 	if cfg.KeepFor > 0 {
 		wg.Go(func() { forget(ctx, cfg.KeepFor, st, log) })
@@ -131,7 +135,7 @@ func verifyDomains(ctx context.Context, cfg config.Config, sending *relay.Source
 			log.Error("reading unverified domains", "err", err)
 		}
 		for _, d := range ds {
-			if _, ok := dns.CheckAll(ctx, resolver, d, cfg.Hostname, sending.Get()); !ok {
+			if _, ok := dns.CheckAll(ctx, resolver, d, cfg.MX(), sending.Get()); !ok {
 				continue
 			}
 			if err := st.MarkVerified(ctx, d.ID); err != nil {
@@ -147,7 +151,7 @@ func verifyDomains(ctx context.Context, cfg config.Config, sending *relay.Source
 				log.Error("reading domains to check again", "err", err)
 			}
 			for _, d := range ds {
-				checks, _ := dns.CheckAll(ctx, resolver, d, cfg.Hostname, sending.Get())
+				checks, _ := dns.CheckAll(ctx, resolver, d, cfg.MX(), sending.Get())
 				wrong, known := dns.Wrong(checks)
 				if !known {
 					continue

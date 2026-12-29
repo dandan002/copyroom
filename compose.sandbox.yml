@@ -7,6 +7,7 @@ services:
   copyroom:
     environment:
       COPYROOM_SANDBOX: "true"
+      COPYROOM_RECEIVE: here
       COPYROOM_BASE_URL: http://localhost:8080
       COPYROOM_SEND_DIRECT: "false"
       COPYROOM_RELAY_HOST: mailpit

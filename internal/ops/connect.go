@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"slices"
 	"strings"
 	"time"
 
@@ -48,7 +49,7 @@ func Consider(ctx context.Context, z Zones, hostname, typed string) error {
 	}
 	for _, h := range hosts {
 		h = strings.TrimSuffix(strings.ToLower(h), ".")
-		if h == "" || h == hostname {
+		if h == "" || h == hostname || hostname == "" && resendTakes(h) {
 			continue
 		}
 		at := h
@@ -60,6 +61,11 @@ func Consider(ctx context.Context, z Zones, hostname, typed string) error {
 		return Doubt{Text: name + " already gets mail at " + at + ", and that would stop. Use a subdomain for your agents.", Instead: "agents." + name}
 	}
 	return nil
+}
+
+// resendTakes is whether a mail server is one of those Resend receives mail with.
+func resendTakes(host string) bool {
+	return strings.HasSuffix(host, ".rmta.net") || strings.HasPrefix(host, "inbound-smtp.") && strings.HasSuffix(host, ".amazonaws.com")
 }
 
 // Connected is what adding a domain's records did.
@@ -115,11 +121,14 @@ func Connect(ctx context.Context, web *http.Client, st *store.Store, z Zones, ho
 	if !relay.CanRegister(sending) {
 		return c, nil
 	}
-	theirs, verify, err := relay.Register(ctx, web, sending, d.Name)
+	there, err := relay.Register(ctx, web, sending, d.Name, hostname == "")
 	if err != nil {
 		c.ServiceProblem = err
 		return c, nil
 	}
+	theirs := slices.DeleteFunc(there.Records, func(r dns.Record) bool {
+		return slices.ContainsFunc(records, func(had dns.Record) bool { return had.Type == r.Type && had.Name == r.Name && had.Value == r.Value })
+	})
 	more, err := host.Add(ctx, web, token, secret, zone, theirs)
 	c.Records = append(c.Records, more...)
 	for _, r := range more {
@@ -128,7 +137,7 @@ func Connect(ctx context.Context, web *http.Client, st *store.Store, z Zones, ho
 		}
 	}
 	if err == nil {
-		err = verify(ctx)
+		err = there.Verify(ctx)
 	}
 	if err == nil {
 		err = st.SetSetting(ctx, registered(d), []byte(sending.Host))
