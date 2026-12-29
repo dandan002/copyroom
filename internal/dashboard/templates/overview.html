@@ -9,6 +9,8 @@
   {{if .Now}}{{template "stepaction" dict "S" . "Domain" $d.Domain "Class" "button primary"}}{{end}}</div>
   {{if not (or .Now .Done)}}{{template "stepaction" dict "S" . "Domain" $d.Domain "Class" "text"}}{{end}}</li>{{end}}
 </ol>
+<section class="ask"><div class="head"><h2>Or have an agent do it</h2></div><p class="hint">Tell one that can run commands on this server, or that you'd like to guide you:</p>
+{{template "sample" (print "Read " .BaseURL "/setup.txt and help me finish setting up CopyRoom.")}}</section>
 {{else}}
 <div class="top"><h1>Overview</h1><div class="actions"><a class="button primary" href="/dashboard/agents?invite">{{template "icon" "plus"}}Invite agent</a></div></div>
 {{end}}

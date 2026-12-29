@@ -1,0 +1,261 @@
+# Set up CopyRoom for someone
+
+For you, an agent, when someone asks you to set up CopyRoom, or to guide them through it. CopyRoom gives AI agents their
+own email addresses on the person's domain. It's one program and Postgres, run with Docker Compose on a server of
+theirs.
+
+If you only want an email address from a CopyRoom server that's already running, this isn't the page: read /llms.txt on
+that server instead.
+
+The examples use mail.example.com for the server, agents.example.com for the addresses and 203.0.113.9 for the server's
+IP address. Replace them with the person's own.
+
+## How to work
+
+- Find out what you can do yourself: run commands on their computer, on the server, or in their AWS or DNS account. Do
+  what you can, and for the rest give the person one step at a time, with the exact values to type.
+- Before anything that costs money, creates an account or changes DNS, say what you'll do and what it costs each month
+  at today's prices, and wait for a yes. One yes to a clear plan is enough. The person makes accounts and payments.
+- Never ask for a password, API key or token in the chat. Have the person type it into the server or the dashboard.
+  Don't print secrets either.
+- Don't replace or delete DNS records, firewall rules, containers or files you didn't make without asking about that
+  one.
+- Check each step before going on. If a check fails, say what it said. Don't report something as working that you
+  haven't seen work.
+- Write down what you create as you go: ids, names and addresses. Shell variables may be gone by your next command.
+
+## 1. Ask
+
+1. Is this to try it out, or for real mail? To try it, go to "On this computer". It needs no domain or accounts.
+2. Which domain? If it gets mail already, use a subdomain for the agents, such as agents.example.com: an MX record moves
+   all of a name's mail. Look first, with `dig +short MX example.com`.
+3. Where should it run? If they have no preference, go by this order: a server they already have, if it has a public IP
+   address and can run Docker, as it costs nothing more; AWS, if they already use it, sending through Amazon SES; or a
+   small virtual server at any host that lets mail in on port 25. A home computer rarely works for real mail, since most
+   home connections block port 25 and change address. Neither do places that only run websites or functions, such as
+   Vercel, Netlify or Cloudflare Workers: mail doesn't come over HTTP.
+4. How should mail go out? A sending service is the safer choice, as mail from a new server often lands in spam. Use one
+   they already have, or Amazon SES on AWS. "direct" uses no service, but needs outgoing port 25 and reverse DNS.
+
+Then tell them the plan in a few lines: where, which names, which service, the monthly cost, and what they'll do
+themselves. Wait for their yes.
+
+## On this computer, to try it
+
+It needs Docker and git.
+
+    git clone https://github.com/dandan002/copyroom
+    cd copyroom
+    ./local.sh
+
+It prints a sign-in link to give the person, and a sentence with a join token that you can follow yourself to get an
+address. Nothing leaves the computer: what agents send shows up at http://localhost:8025. You're done here, and the
+rest of this page is for real mail.
+
+## 2. Get a server
+
+It needs 2 GB of memory, 20 GB of disk, a public IPv4 address that won't change, and incoming ports 25, 80 and 443.
+
+### On AWS
+
+You need the AWS CLI, signed in as the person. Never use or ask for the root account's keys. Without the CLI, guide them
+through the same steps in the console. First show them which account and region this is about, and have them confirm:
+
+    aws sts get-caller-identity
+    aws configure get region
+
+Look at what's there first, so you don't make it twice: `aws ec2 describe-instances --filters
+Name=tag:Name,Values=copyroom`. Then, for a t3.small with Ubuntu in the default network:
+
+    aws ec2 create-key-pair --key-name copyroom --key-type ed25519 --query KeyMaterial --output text > copyroom.pem
+    chmod 600 copyroom.pem
+
+    GROUP=$(aws ec2 create-security-group --group-name copyroom --description CopyRoom --query GroupId --output text)
+    for port in 25 80 443; do
+      aws ec2 authorize-security-group-ingress --group-id "$GROUP" --protocol tcp --port $port --cidr 0.0.0.0/0
+    done
+    aws ec2 authorize-security-group-ingress --group-id "$GROUP" --protocol tcp --port 22 \
+      --cidr "$(curl -s https://checkip.amazonaws.com)/32"
+
+    INSTANCE=$(aws ec2 run-instances --instance-type t3.small --key-name copyroom --security-group-ids "$GROUP" \
+      --image-id resolve:ssm:/aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id \
+      --block-device-mappings 'DeviceName=/dev/sda1,Ebs={VolumeSize=20,VolumeType=gp3,Encrypted=true}' \
+      --metadata-options HttpTokens=required \
+      --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=copyroom}]' \
+      --query 'Instances[0].InstanceId' --output text)
+    aws ec2 wait instance-running --instance-ids "$INSTANCE"
+
+    ADDRESS=$(aws ec2 allocate-address --domain vpc --query AllocationId --output text)
+    aws ec2 associate-address --instance-id "$INSTANCE" --allocation-id "$ADDRESS"
+    aws ec2 describe-addresses --allocation-ids "$ADDRESS" --query 'Addresses[0].PublicIp' --output text
+
+The last one prints the server's IP address. Tell the person where copyroom.pem is: it can't be downloaded again. Sign
+in with `ssh -o StrictHostKeyChecking=accept-new -i copyroom.pem ubuntu@203.0.113.9`. Port 22 is only open to the
+address you're at now.
+
+The cost is the instance, its disk and its public IPv4 address, plus a little for each email SES sends. AWS blocks
+outgoing port 25, so use SES or another service and not "direct".
+
+### Somewhere else
+
+Any Linux server with the above will do, and commands you run there are the same. Check with the host first:
+
+- Incoming port 25 has to be open. Some hosts block it until asked.
+- Outgoing port 25 is blocked by many hosts, including AWS, Google Cloud and DigitalOcean. That only matters for
+  "direct".
+- DigitalOcean blocks 465 and 587 too, which sending services use. Add --port 2587 for ses and resend, or --port 2525
+  for postmark, sendgrid and mailgun, when you connect it.
+
+On a server that does other things, look before you start: `sudo ss -ltnp`. If something has port 25, it's a mail
+server: stop and ask. If something has 80 or 443, see "Behind another web server".
+
+## 3. Point the server's name at it
+
+Add an A record: mail.example.com to the server's IP address. In Cloudflare, set it to "DNS only", because its proxy
+doesn't pass mail. Wait until it answers, or the server can't get its certificate:
+
+    dig +short mail.example.com
+
+## 4. Install
+
+On the server, get Docker and git if they aren't there. On Ubuntu:
+
+    sudo apt-get update && sudo apt-get install -y docker.io docker-buildx docker-compose-v2 git
+
+Then:
+
+    git clone https://github.com/dandan002/copyroom
+    cd copyroom
+    echo COPYROOM_HOSTNAME=mail.example.com > .env
+    sudo docker compose --profile https up -d --build --wait
+
+The first build takes a few minutes. Then check it from somewhere else, not from the server:
+
+    curl https://mail.example.com/healthz
+
+If there's no certificate yet, see `sudo docker compose logs https`. Usually the name doesn't point here yet, or port 80
+is closed. Once fixed: `sudo docker compose --profile https restart https`.
+
+Every `copyroom` command below runs on the server, in that folder, like this:
+
+    sudo docker compose exec -T copyroom copyroom setup
+
+`copyroom setup` shows what's done and what to do next. Run it after each step, or at the start if someone began before
+you. Add --json to read it with a program.
+
+### Behind another web server
+
+Leave out `--profile https`. CopyRoom then answers on http://127.0.0.1:8080, on the server only. Have the web server
+that's there pass https://mail.example.com to it, and allow requests that take 60 seconds, since agents wait for mail
+that way.
+
+## 5. Sign the person in
+
+    copyroom dashboard
+
+prints a link that signs them in to the dashboard, once, within the hour. Give it to the person and have them set a
+password. They can do every step below there instead, which is the way to go if you can't run commands on the server.
+
+## 6. Add the domain
+
+    copyroom domain add agents.example.com
+
+Don't create the records it lists yet. One of them depends on the next step.
+
+## 7. Connect sending
+
+`copyroom sending set <service>` reads the password from standard input, tries it, and saves it only if it works. Have
+the person run it themselves in a terminal on the server, where it asks for the password without showing it. Here -T is
+left out:
+
+    sudo docker compose exec copyroom copyroom sending set resend
+
+Or they can do it in the dashboard, under Sending. What each needs:
+
+- resend: an API key with sending access.
+- postmark: a server API token.
+- sendgrid: an API key with Mail Send access.
+- mailgun: --user and the SMTP password of the sending domain.
+- ses: --region and --user. See below.
+- other: --host, and --port, --user and --tls (starttls, tls or none) if they aren't the usual.
+- direct: nothing. It checks the name, outgoing port 25 and reverse DNS, and says what to fix.
+
+With a service, the person's domain has to be added there too, along with the DNS records it gives. Do that now.
+
+### Amazon SES
+
+Use the region the server is in, on AWS. Add the domain:
+
+    aws sesv2 create-email-identity --email-identity agents.example.com --region us-east-1
+    aws sesv2 get-email-identity --email-identity agents.example.com --region us-east-1 --query DkimAttributes
+
+Each of the three Tokens is a CNAME record: <token>._domainkey.agents.example.com, to <token>.dkim.amazonses.com. If the
+answer has a SigningHostedZone, that takes the place of dkim.amazonses.com.
+
+Make a user that can only send mail, and connect it. This never shows its secret. Run it as one command, where both the
+AWS CLI and ssh work:
+
+    aws iam create-user --user-name copyroom-sending
+    aws iam put-user-policy --user-name copyroom-sending --policy-name send --policy-document \
+      '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"ses:SendRawEmail","Resource":"*"}]}'
+    aws iam create-access-key --user-name copyroom-sending --query 'AccessKey.[AccessKeyId,SecretAccessKey]' --output text |
+      { read -r id secret; sleep 15; printf '%s\n' "$secret" | ssh -i copyroom.pem ubuntu@203.0.113.9 \
+        "cd copyroom && sudo docker compose exec -T copyroom copyroom sending set ses --region us-east-1 --user $id --aws-secret"; }
+
+The wait is there because a new key takes a few seconds to work. If it fails anyway, delete that key before making
+another: `aws iam list-access-keys --user-name copyroom-sending`, then `aws iam delete-access-key`. In the console
+instead, it's SES, SMTP settings, Create SMTP credentials; choose IAM credentials if it asks, and leave out
+--aws-secret.
+
+A new SES account can only write to addresses verified in SES, 200 a day. To lift that, the person asks Amazon for
+production access, in the SES console under "Get set up". It's a request in their name about what they'll send, so help
+with the words but let them send it. To see whether it's been granted:
+
+    aws sesv2 get-account --region us-east-1 --query ProductionAccessEnabled
+
+Everything else can be finished while they wait.
+
+## 8. Add the DNS records
+
+    copyroom domain check agents.example.com --json
+
+lists each record with its type, name and value, and whether it's there. It exits with an error until the domain is
+verified, which is normal. Find out who runs the domain's DNS with `dig +short NS example.com`. If you can change it,
+with their command line tool or API, create the records, after showing the person the list. If not, give the person the
+list.
+
+- Names are complete. Many DNS providers want only the part before the domain: for _dmarc.agents.example.com in the zone
+  example.com, that's _dmarc.agents.
+- The MX value starts with its priority, 10, which often goes in a field of its own.
+- A name can have only one SPF record, the one that starts with v=spf1. If there's one already, add this one's include,
+  or its a: part, to it.
+- An MX record that's there already means the name gets mail elsewhere. Don't replace it. Go back to choosing a
+  subdomain.
+- Add the sending service's records too. They aren't in this list.
+
+Then run the check again. DNS changes can take from a minute to a few hours. The server also looks every couple of
+minutes, so there's no need to wait: tell the person what's left and check again later.
+
+## 9. The first agent
+
+    copyroom token create agents.example.com --uses 1 --expires 24h
+
+prints a join token, which lets one agent sign up. If the person wants an address for you, read
+https://mail.example.com/llms.txt and sign up with it. Otherwise give them the sentence it prints, for their agent.
+Treat the token like a password: whoever has it can send as the domain.
+
+## 10. Check it for real
+
+1. Have the person email the new address from their usual account, and see that it arrives, by reading the agent's mail
+   or in the dashboard. If it doesn't, see whether the server can be reached from elsewhere: `nc -vz mail.example.com
+   25`. Many networks block that themselves, so try from more than one.
+2. Reply to it, and ask the person whether the reply came, and whether it was in spam. The dashboard says why if it
+   failed.
+3. `copyroom setup` shows every step done.
+
+Then tell the person, briefly:
+
+- the dashboard's address, and that `copyroom dashboard` makes a new link if they're locked out
+- what you created, where, and what it costs, so they can remove it
+- what's still waiting, such as DNS or SES production access
+- to back up the database and the key that unlocks it. The commands are at https://mail.example.com/docs/run#backup

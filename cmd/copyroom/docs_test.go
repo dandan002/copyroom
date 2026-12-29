@@ -1,10 +1,14 @@
 package main
 
 import (
+	"flag"
+	"io"
 	"os"
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/dandan002/copyroom/internal/api"
 )
 
 // The docs list the server's commands by hand, so they're checked against the real ones, as is help.
@@ -27,5 +31,48 @@ func TestDocsListCommands(t *testing.T) {
 		if !strings.Contains(usage, "copyroom "+c) {
 			t.Errorf("help doesn't list %q", c)
 		}
+	}
+}
+
+// Agents run what the setup guide says as it's written, so its commands and their flags have to exist.
+func TestSetupGuideCommands(t *testing.T) {
+	seen := 0
+	for _, line := range strings.Split(api.Setup, "\n") {
+		if !strings.HasPrefix(line, "    ") && !strings.Contains(line, `"cd copyroom`) {
+			continue
+		}
+		_, after, ok := strings.Cut(line, "exec -T copyroom copyroom ")
+		if !ok {
+			_, after, ok = strings.Cut(line, "exec copyroom copyroom ")
+		}
+		if !ok {
+			after, ok = strings.CutPrefix(line, "    copyroom ")
+		}
+		if !ok {
+			continue
+		}
+		after, _, _ = strings.Cut(after, `"`)
+		words := strings.Fields(after)
+		c, ok := commands[words[0]]
+		if words = words[1:]; !ok && len(words) > 0 {
+			c, ok = commands[strings.Fields(after)[0]+" "+words[0]]
+			words = words[1:]
+		}
+		if !ok {
+			t.Errorf("there's no such command: %s", line)
+			continue
+		}
+		seen++
+		fs := flag.NewFlagSet("", flag.ContinueOnError)
+		fs.SetOutput(io.Discard)
+		if c.flags != nil {
+			c.flags(&admin{}, fs)
+		}
+		if err := fs.Parse(words[c.args:]); err != nil || fs.NArg() > 0 {
+			t.Errorf("%s: %v", line, err)
+		}
+	}
+	if seen < 6 {
+		t.Errorf("only found %d commands", seen)
 	}
 }

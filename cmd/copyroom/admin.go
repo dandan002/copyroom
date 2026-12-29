@@ -14,22 +14,25 @@ import (
 	"github.com/dandan002/copyroom/internal/config"
 	"github.com/dandan002/copyroom/internal/dns"
 	"github.com/dandan002/copyroom/internal/ops"
+	"github.com/dandan002/copyroom/internal/relay"
 	"github.com/dandan002/copyroom/internal/secret"
 	"github.com/dandan002/copyroom/internal/store"
 )
 
 type admin struct {
-	cfg   config.Config
-	relay config.Relay
-	store *store.Store
-	box   *secret.Box
-	org   string
+	cfg     config.Config
+	sending *relay.Source
+	store   *store.Store
+	box     *secret.Box
+	org     string
 
 	uses                int
 	expires             time.Duration
 	label, displayName  string
 	events              string
 	verifyWithoutChecks bool
+	json                bool
+	options             relay.Options
 }
 
 type command struct {
@@ -38,12 +41,25 @@ type command struct {
 	run   func(*admin, context.Context, []string) error
 }
 
+func jsonFlag(a *admin, f *flag.FlagSet) { f.BoolVar(&a.json, "json", false, "") }
+
 var commands = map[string]command{
+	"setup": {0, jsonFlag, (*admin).setup},
+	"sending set": {1, func(a *admin, f *flag.FlagSet) {
+		f.StringVar(&a.options.Region, "region", "", "")
+		f.StringVar(&a.options.Host, "host", "", "")
+		f.IntVar(&a.options.Port, "port", 0, "")
+		f.StringVar(&a.options.User, "user", "", "")
+		f.StringVar(&a.options.TLS, "tls", "", "")
+		f.BoolVar(&a.options.AWSSecret, "aws-secret", false, "")
+	}, (*admin).sendingSet},
+	"sending off":      {0, nil, (*admin).sendingOff},
 	"dashboard":        {0, nil, (*admin).dashboard},
-	"domain add":       {1, nil, (*admin).domainAdd},
+	"domain add":       {1, jsonFlag, (*admin).domainAdd},
 	"domain list":      {0, nil, (*admin).domainList},
 	"domain catch-all": {2, nil, (*admin).domainCatchAll},
 	"domain check": {1, func(a *admin, f *flag.FlagSet) {
+		jsonFlag(a, f)
 		// For trying things out on a domain that isn't real.
 		f.BoolVar(&a.verifyWithoutChecks, "skip-dns", false, "")
 	}, (*admin).domainCheck},
@@ -78,14 +94,17 @@ func (a *admin) domainAdd(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	if a.json {
+		return a.domainJSON(d, nil, false)
+	}
 	fmt.Printf("Added %s. Create these DNS records:\n\n", d.Name)
-	for _, r := range dns.Records(d, a.cfg.Hostname, a.relay) {
+	for _, r := range dns.Records(d, a.cfg.Hostname, a.sending.Get()) {
 		printRecord(r)
 	}
 	if a.cfg.Hostname == "localhost" {
 		fmt.Print("COPYROOM_HOSTNAME isn't set, so the MX record above is wrong. Set it, then run copyroom domain check to see the right one.\n\n")
 	}
-	if a.relay.IsSES() {
+	if a.sending.Get().IsSES() {
 		fmt.Printf("Also verify %s as an identity in Amazon SES, or SES won't send for it.\n\n", d.Name)
 	}
 	fmt.Printf("The server looks for them every couple of minutes. To check now: copyroom domain check %s\n", d.Name)
@@ -109,7 +128,31 @@ func (a *admin) domainCheck(ctx context.Context, args []string) error {
 		fmt.Println("Verified without looking at DNS. Mail to and from the real internet won't work until the records exist.")
 		return a.store.MarkVerified(ctx, d.ID)
 	}
-	checks, ok := dns.CheckAll(ctx, &dns.Net{}, d, a.cfg.Hostname, a.relay)
+	checks, ok := dns.CheckAll(ctx, &dns.Net{}, d, a.cfg.Hostname, a.sending.Get())
+	if a.json {
+		if err := a.domainJSON(d, checks, ok); err != nil {
+			return err
+		}
+	} else {
+		printChecks(checks)
+	}
+	if !ok {
+		if d.VerifiedAt != nil {
+			return errors.New("the domain was verified before, but required records are gone now")
+		}
+		return errors.New("not verified yet; DNS changes can take a while to show up")
+	}
+	if err := a.store.MarkVerified(ctx, d.ID); err != nil {
+		return err
+	}
+	if a.json {
+		return nil
+	}
+	fmt.Printf("%s is verified. To let agents sign up: copyroom token create %s\n", d.Name, d.Name)
+	return nil
+}
+
+func printChecks(checks []dns.Check) {
 	for _, c := range checks {
 		if c.OK {
 			fmt.Printf("found    %s %s\n", c.Type, c.Name)
@@ -128,17 +171,6 @@ func (a *admin) domainCheck(ctx context.Context, args []string) error {
 			}
 		}
 	}
-	if !ok {
-		if d.VerifiedAt != nil {
-			return errors.New("the domain was verified before, but required records are gone now")
-		}
-		return errors.New("not verified yet; DNS changes can take a while to show up")
-	}
-	if err := a.store.MarkVerified(ctx, d.ID); err != nil {
-		return err
-	}
-	fmt.Printf("%s is verified. To let agents sign up: copyroom token create %s\n", d.Name, d.Name)
-	return nil
 }
 
 func (a *admin) domainList(ctx context.Context, _ []string) error {

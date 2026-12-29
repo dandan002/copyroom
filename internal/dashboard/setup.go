@@ -17,6 +17,7 @@ import (
 	"github.com/dandan002/copyroom/internal/dns"
 	"github.com/dandan002/copyroom/internal/ops"
 	"github.com/dandan002/copyroom/internal/outbound"
+	"github.com/dandan002/copyroom/internal/relay"
 	"github.com/dandan002/copyroom/internal/store"
 )
 
@@ -159,15 +160,15 @@ type record struct {
 
 func (d *Dashboard) records(r *http.Request, dom store.Domain, check bool) (rs []record, verified bool, zone string, servers, addresses []string) {
 	ctx := r.Context()
-	relay := d.sending.Get()
+	sending := d.sending.Get()
 	seen := map[string]dns.Check{}
-	all := dns.Records(dom, d.cfg.Hostname, relay)
+	all := dns.Records(dom, d.cfg.Hostname, sending)
 	if check {
 		var wg sync.WaitGroup
 		wg.Go(func() { zone, servers = d.dns.Zone(ctx, dom.Name) })
 		wg.Go(func() { addresses, _ = d.dns.LookupHost(ctx, d.cfg.Hostname) })
 		var checks []dns.Check
-		wg.Go(func() { checks, verified = dns.CheckAll(ctx, d.dns, dom, d.cfg.Hostname, relay) })
+		wg.Go(func() { checks, verified = dns.CheckAll(ctx, d.dns, dom, d.cfg.Hostname, sending) })
 		wg.Wait()
 		if wrong, known := dns.Wrong(checks); known && dom.VerifiedAt != nil && wrong != dom.RecordsWrong {
 			if err := d.store.SetRecordsWrong(ctx, dom.ID, wrong); err != nil {
@@ -199,7 +200,7 @@ func (d *Dashboard) records(r *http.Request, dom store.Domain, check bool) (rs [
 		if out.Hint != "" {
 			out.Hint += "."
 		}
-		if relay.Enabled() && providerOf(relay) == "other" && strings.HasPrefix(rec.Value, "v=spf1") {
+		if sending.Enabled() && relay.ServiceID(sending) == "other" && strings.HasPrefix(rec.Value, "v=spf1") {
 			out.Hint += " Add your sending service's own include too: this one only covers this server."
 		}
 		if rec.Type == "MX" {
@@ -241,7 +242,7 @@ func (d *Dashboard) domainData(dom store.Domain, rs []record, checked bool, zone
 	}
 	return map[string]any{
 		"Domain": dom, "Records": rs, "Checked": checked, "Missing": missing, "Zone": zone, "Provider": provider, "ProviderLink": link, "Addresses": addresses,
-		"Agents": agents, "SettingUp": settingUp, "Sending": d.sending.Get().Enabled(), "Service": serviceFor(d.sending.Get()), "SES": d.sending.Get().IsSES(), "Region": sesRegion(d.sending.Get().Host), "Localhost": d.cfg.Hostname == "localhost", "Local": d.cfg.Hostname == "localhost" && dom.VerifiedAt != nil,
+		"Agents": agents, "SettingUp": settingUp, "Sending": d.sending.Get().Enabled(), "Service": serviceFor(d.sending.Get()), "SES": d.sending.Get().IsSES(), "Region": relay.SESRegion(d.sending.Get().Host), "Localhost": d.cfg.Hostname == "localhost", "Local": d.cfg.Hostname == "localhost" && dom.VerifiedAt != nil,
 	}
 }
 
@@ -321,46 +322,6 @@ func (d *Dashboard) deleteDomain(w http.ResponseWriter, r *http.Request) error {
 
 // --- sending
 
-type provider struct {
-	ID, Name, Host, User, Hint, Link string
-	Port                             int
-}
-
-var providers = []provider{
-	{ID: "ses", Name: "Amazon SES", Port: 587, Link: "https://console.aws.amazon.com/ses/home#/smtp", Hint: "Use SMTP credentials, not AWS access keys."},
-	{ID: "resend", Name: "Resend", Host: "smtp.resend.com", User: "resend", Port: 587, Link: "https://resend.com/api-keys", Hint: "Create an API key with Sending access."},
-	{ID: "postmark", Name: "Postmark", Host: "smtp.postmarkapp.com", Port: 587, Link: "https://account.postmarkapp.com/servers", Hint: "Use your server API token for both."},
-	{ID: "sendgrid", Name: "SendGrid", Host: "smtp.sendgrid.net", User: "apikey", Port: 587, Link: "https://app.sendgrid.com/settings/api_keys", Hint: "Needs Mail Send access."},
-	{ID: "mailgun", Name: "Mailgun", Host: "smtp.mailgun.org", Port: 587, Link: "https://app.mailgun.com", Hint: "Use your sending domain's SMTP credentials."},
-	{ID: "other", Name: "Other SMTP", Port: 587},
-	{ID: "direct", Name: "This server"},
-}
-
-var sesRegions = []string{"us-east-1", "us-east-2", "us-west-1", "us-west-2", "ca-central-1", "eu-west-1", "eu-west-2", "eu-west-3", "eu-central-1", "eu-north-1", "eu-south-1", "ap-south-1", "ap-southeast-1", "ap-southeast-2", "ap-northeast-1", "ap-northeast-2", "ap-northeast-3", "sa-east-1", "me-south-1", "af-south-1", "il-central-1"}
-
-func sesRegion(host string) string {
-	region, ok := strings.CutPrefix(strings.SplitN(host, ".amazonaws.com", 2)[0], "email-smtp.")
-	if !ok {
-		return ""
-	}
-	return region
-}
-
-func providerOf(r config.Relay) string {
-	switch {
-	case r.Direct:
-		return "direct"
-	case !r.Enabled() || r.IsSES():
-		return "ses"
-	}
-	for _, p := range providers {
-		if p.Host != "" && p.Host == r.Host {
-			return p.ID
-		}
-	}
-	return "other"
-}
-
 type sendingForm struct {
 	Provider, Region, Host, User, TLS string
 	Port                              int
@@ -373,7 +334,7 @@ type sendingForm struct {
 
 func (d *Dashboard) sendingPage(w http.ResponseWriter, r *http.Request) error {
 	now := d.sending.Get()
-	f := sendingForm{Provider: providerOf(now), Region: sesRegion(now.Host), Host: now.Host, User: now.User, TLS: now.TLS, Port: now.Port, HasPass: now.Pass != ""}
+	f := sendingForm{Provider: relay.ServiceID(now), Region: relay.SESRegion(now.Host), Host: now.Host, User: now.User, TLS: now.TLS, Port: now.Port, HasPass: now.Pass != ""}
 	return d.renderSending(w, r, http.StatusOK, f, "", "", false)
 }
 
@@ -395,25 +356,15 @@ func (d *Dashboard) renderSending(w http.ResponseWriter, r *http.Request, status
 		}
 	}
 	return d.render(w, r, status, "sending", view{Nav: "sending", Title: "Sending", D: map[string]any{
-		"On": now.Enabled(), "Now": now, "FromEnv": d.sending.FromEnv(), "Form": f, "Providers": providers, "Regions": sesRegions, "Agents": agents,
-		"Problem": problem, "Detail": detail, "OfferForce": offerForce, "Editing": status != http.StatusOK && f.TestProblem == "" || r.URL.Query().Has("edit") || !now.Enabled(), "Host": d.cfg.Hostname, "Name": providerName(now),
+		"On": now.Enabled(), "Now": now, "FromEnv": d.sending.FromEnv(), "Form": f, "Providers": relay.Services, "Regions": relay.SESRegions, "Agents": agents,
+		"Problem": problem, "Detail": detail, "OfferForce": offerForce, "Editing": status != http.StatusOK && f.TestProblem == "" || r.URL.Query().Has("edit") || !now.Enabled(), "Host": d.cfg.Hostname, "Name": relay.ServiceName(now),
 	}})
-}
-
-func providerName(r config.Relay) string {
-	id := providerOf(r)
-	for _, p := range providers {
-		if p.ID == id && id != "other" {
-			return p.Name
-		}
-	}
-	return r.Host
 }
 
 // serviceFor is the sending service's name, when it's one that has to be told about each domain too.
 func serviceFor(r config.Relay) string {
-	if r.Enabled() && providerOf(r) != "other" && !r.Direct {
-		return providerName(r)
+	if r.Enabled() && relay.ServiceID(r) != "other" && !r.Direct {
+		return relay.ServiceName(r)
 	}
 	return ""
 }
@@ -434,7 +385,7 @@ func (d *Dashboard) saveSending(w http.ResponseWriter, r *http.Request) error {
 	if f.Provider != "other" {
 		f.Port, f.TLS = 587, "starttls"
 	}
-	for _, p := range providers {
+	for _, p := range relay.Services {
 		if p.ID == f.Provider && p.Host != "" {
 			f.Host = p.Host
 			if p.User != "" {
@@ -465,7 +416,7 @@ func (d *Dashboard) saveSending(w http.ResponseWriter, r *http.Request) error {
 	switch {
 	case d.sending.FromEnv():
 		problem = "Sending is set by environment variables. Change it there."
-	case f.Provider == "ses" && !slices.Contains(sesRegions, f.Region):
+	case f.Provider == "ses" && !slices.Contains(relay.SESRegions, f.Region):
 		problem = "Choose an AWS region."
 	case next.Host == "" || strings.ContainsAny(next.Host, "/: "):
 		problem = "Enter a server, like smtp.example.com."
@@ -482,7 +433,7 @@ func (d *Dashboard) saveSending(w http.ResponseWriter, r *http.Request) error {
 	force := r.PostFormValue("force") != ""
 	if !force {
 		if err := outbound.Check(r.Context(), d.cfg.Hostname, next); err != nil {
-			return d.renderSending(w, r, http.StatusBadRequest, f, explainRelay(err), err.Error(), true)
+			return d.renderSending(w, r, http.StatusBadRequest, f, outbound.Explain(err), err.Error(), true)
 		}
 	}
 	if err := d.sending.Save(r.Context(), next); err != nil {
@@ -571,18 +522,6 @@ func (d *Dashboard) saveDirect(w http.ResponseWriter, r *http.Request) error {
 	return d.sendingSaved(w, r, "sending-saved")
 }
 
-func explainRelay(err error) string {
-	switch s := err.Error(); {
-	case strings.Contains(s, "signing in to the relay"):
-		return "Wrong username or password."
-	case strings.Contains(s, "starting TLS"), strings.Contains(s, "x509"), strings.Contains(s, "tls:"):
-		return "Couldn't connect securely. Check that the encryption matches the port."
-	case strings.Contains(s, "no such host"):
-		return "Server not found."
-	}
-	return "Couldn't connect. Check the server, port and firewall."
-}
-
 func (d *Dashboard) sendTest(w http.ResponseWriter, r *http.Request) error {
 	ag, err := d.store.AgentInOrg(r.Context(), d.org, r.PostFormValue("agent"))
 	if err != nil {
@@ -595,7 +534,7 @@ func (d *Dashboard) sendTest(w http.ResponseWriter, r *http.Request) error {
 			return err
 		}
 		now := d.sending.Get()
-		return d.renderSending(w, r, http.StatusBadRequest, sendingForm{Provider: providerOf(now), TestProblem: msg, TestFrom: ag.ID, TestTo: r.PostFormValue("to")}, "", "", false)
+		return d.renderSending(w, r, http.StatusBadRequest, sendingForm{Provider: relay.ServiceID(now), TestProblem: msg, TestFrom: ag.ID, TestTo: r.PostFormValue("to")}, "", "", false)
 	}
 	return done(w, r, "/dashboard/emails/"+m.ID, "")
 }

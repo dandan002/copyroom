@@ -29,10 +29,20 @@ Running a server, on the server itself:
   copyroom serve                              run the server
   copyroom dashboard                          make a link that signs you in to the dashboard, once
 
+  copyroom setup                              show what's set up and what to do next
+      [--json]
+
   copyroom domain add <domain>                add a domain and show the DNS records it needs
   copyroom domain check <domain>              look those records up, and verify the domain if they're right
+      [--json], for domain add too
   copyroom domain list
   copyroom domain catch-all <domain> <name>   send unclaimed addresses to one agent ("none" to stop)
+
+  copyroom sending set <service>              send through ses, resend, postmark, sendgrid, mailgun, other or direct,
+      [--user name] [--region us-east-1]      once a test connection works. The password is read from standard input
+      [--host name] [--port 587] [--tls starttls]
+      [--aws-secret]                          the password is an IAM user's secret access key, for ses
+  copyroom sending off
 
   copyroom token create <domain>              make a join token agents sign up with
       [--uses N] [--expires 24h] [--label text]
@@ -85,7 +95,7 @@ func run(ctx context.Context, args []string) error {
 		return cli.Run(ctx, cli.Standard(), args)
 	}
 	args = args[1:]
-	if cmd != "serve" && cmd != "dashboard" {
+	if cmd != "serve" && cmd != "dashboard" && cmd != "setup" {
 		if len(args) == 0 {
 			return fmt.Errorf("unknown command %q; see copyroom help", cmd)
 		}
@@ -123,7 +133,7 @@ func run(ctx context.Context, args []string) error {
 		return serve(ctx, cfg, st, box, sending)
 	}
 
-	a := &admin{cfg: cfg, relay: sending.Get(), store: st, box: box}
+	a := &admin{cfg: cfg, sending: sending, store: st, box: box}
 	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	fs.Usage = func() {}
 	org := fs.String("org", "default", "")

@@ -25,7 +25,8 @@ func Site(address string) (map[string][]byte, error) {
 	cfg := config.Config{Hostname: "mail.example.com", BaseURL: "https://mail.example.com", MaxMessageBytes: 25 << 20, SendsPerHour: 200, SendsPerThreadHour: 20}
 	d := New(cfg, "", nil, nil, nil, nil, nil, nil, nil)
 	files := map[string][]byte{
-		"llms.txt": []byte(api.Instructions(cfg.BaseURL)),
+		"llms.txt":  []byte(api.Instructions(cfg.BaseURL)),
+		"setup.txt": []byte(api.Setup),
 		// Styles and scripts have their content's hash in their address, so they never go stale.
 		"_headers": []byte(`/*
   X-Content-Type-Options: nosniff

@@ -144,6 +144,7 @@ type env struct {
 	url       string
 	relayPort int
 	sending   *relay.Source
+	box       *secret.Box
 	smtp      string
 	domain    store.Domain
 	join      string
@@ -201,7 +202,7 @@ func start(t *testing.T, change func(*config.Config)) *env {
 	box, err := secret.LoadBox("", t.TempDir())
 	must(t, err)
 
-	e := &env{t: t, store: st, pool: pool, dns: &fakeDNS{txt: map[string]string{}}, relay: &fakeRelay{answer: map[string]int{}}}
+	e := &env{t: t, store: st, pool: pool, box: box, dns: &fakeDNS{txt: map[string]string{}}, relay: &fakeRelay{answer: map[string]int{}}}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	relayL := listen(t)
 	relayS := smtp.NewServer(e.relay)
