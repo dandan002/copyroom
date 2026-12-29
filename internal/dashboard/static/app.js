@@ -30,6 +30,20 @@
   on("click", "dialog", (d, e) => { if (e.target === d) d.close(); });
   for (const d of document.querySelectorAll("dialog[open]")) { d.close(); d.showModal(); }
 
+  // What's below the fold waits, and arrives as it's scrolled to. The rest has already begun to, in app.css.
+  if (document.documentElement.classList.contains("arrive") && self.IntersectionObserver) {
+    const waiting = new Map(), seen = new IntersectionObserver((all) => {
+      for (const { target, isIntersecting } of all) if (isIntersecting) { waiting.get(target)?.play(); waiting.delete(target); seen.unobserve(target); }
+    });
+    for (const el of document.querySelectorAll(".app main > :not(.top, .title, dialog)")) {
+      if (el.getBoundingClientRect().top < innerHeight) continue;
+      const a = el.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 480, easing: "cubic-bezier(.22, 1, .36, 1)", fill: "backwards" });
+      a.pause(); waiting.set(el, a); seen.observe(el);
+    }
+    // Paper has no scrolling.
+    addEventListener("beforeprint", () => { for (const a of waiting.values()) a.finish(); waiting.clear(); });
+  }
+
   // Asking first: what happens, and a button that says so.
   const sure = document.getElementById("sure");
   on("submit", "form[data-confirm]", (f, e) => {
