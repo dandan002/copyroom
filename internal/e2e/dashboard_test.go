@@ -2,14 +2,18 @@ package e2e
 
 import (
 	"context"
+	"fmt"
 	"html"
 	"io"
+	"math/rand/v2"
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/dandan002/copyroom/internal/config"
@@ -155,6 +159,50 @@ func TestDashboardSignIn(t *testing.T) {
 		t.Errorf("after many guesses: %d", res.StatusCode)
 	}
 	e.signedIn()
+}
+
+// A stranger guessing passwords doesn't lock out anyone else, however many guesses are made at once.
+func TestDashboardGuessing(t *testing.T) {
+	e := start(t, func(c *config.Config) { c.BaseURL, c.Proxy = "http://localhost", "192.0.2.0/24, 127.0.0.1" })
+	e.signedIn().post("/dashboard/password", url.Values{"password": {"correct horse"}, "again": {"correct horse"}})
+	guess := func(password, from string) int {
+		res, _ := e.browser().open("POST", "/dashboard/login", url.Values{"password": {password}}, "X-Forwarded-For", from)
+		return res.StatusCode
+	}
+	var wg sync.WaitGroup
+	var checked atomic.Int32
+	for range 40 {
+		wg.Go(func() {
+			// What's before the last comma is the guesser's own invention.
+			if guess("guess", fmt.Sprintf("198.51.100.%d, 203.0.113.7", rand.IntN(250))) == 401 {
+				checked.Add(1)
+			}
+		})
+	}
+	wg.Wait()
+	if n := checked.Load(); n != 10 {
+		t.Errorf("checked %d passwords", n)
+	}
+	if c := guess("correct horse", "203.0.113.7"); c != 429 {
+		t.Errorf("the guesser, in the end: %d", c)
+	}
+	if c := guess("correct horse", "203.0.113.8"); c != 200 {
+		t.Errorf("someone else: %d", c)
+	}
+}
+
+// Without a proxy that's known, what a request says about where it's from is ignored.
+func TestDashboardGuessingFromAnywhere(t *testing.T) {
+	e := start(t, func(c *config.Config) { c.BaseURL = "http://localhost" })
+	e.signedIn().post("/dashboard/password", url.Values{"password": {"correct horse"}, "again": {"correct horse"}})
+	last := 0
+	for i := range 11 {
+		res, _ := e.browser().open("POST", "/dashboard/login", url.Values{"password": {"guess"}}, "X-Forwarded-For", fmt.Sprintf("203.0.113.%d", i))
+		last = res.StatusCode
+	}
+	if last != 429 {
+		t.Errorf("the eleventh guess: %d", last)
+	}
 }
 
 // Every page and button needs signing in, and none can be pressed from another site.

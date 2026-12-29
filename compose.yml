@@ -8,6 +8,8 @@ services:
       - { path: .env, required: false }
     environment:
       COPYROOM_DATABASE_URL: postgres://mailsend:${POSTGRES_PASSWORD:-mailsend}@db:5432/mailsend?sslmode=disable
+      # Who to believe about where a request is from: the https service below.
+      COPYROOM_PROXY: ${COPYROOM_PROXY:-https}
     ports:
       - "${COPYROOM_SMTP_PORT:-${MAILSEND_SMTP_PORT:-25}}:2525"
       # The API, for this machine only. Start with --profile https to serve it to the internet.

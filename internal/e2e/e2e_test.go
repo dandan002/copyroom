@@ -239,7 +239,7 @@ func start(t *testing.T, change func(*config.Config)) *env {
 	a := api.New(cfg, sending.Get, st, box, sender.Wake, log)
 	in, err := inbound.New(cfg, st, e.dns, log)
 	must(t, err)
-	go in.Serve(inL)
+	go in.Serve(inbound.Limit(inL))
 	org, err := st.Org(ctx, "default")
 	must(t, err)
 	web := httptest.NewServer(dashboard.New(cfg, org, sending, st, box, a, e.dns, sender, log).Handler(a.Handler()))
@@ -532,6 +532,13 @@ func TestReceiving(t *testing.T) {
 		t.Errorf("got %d messages", len(ms))
 	}
 
+	// Ids too long to keep are left out.
+	long := "<" + strings.Repeat("0123456789abcdef", 200) + "@x.example>"
+	must(t, e.deliver(e.mail("To: bot@a.example\nMessage-ID: "+long+"\nReferences: "+long+" <1@x.example>", "long"), "bot@a.example"))
+	if m := e.messages(key, "order=desc&limit=1")[0].(obj); m["thread_id"] != ms[1].(obj)["thread_id"] {
+		t.Errorf("long ids: %v", m)
+	}
+
 	// Unclaimed addresses go to the catch-all, but not those that can get certificates issued.
 	must(t, e.store.SetCatchAll(context.Background(), e.domain.ID, "bot"))
 	must(t, e.deliver(e.mail("To: acme@a.example\nMessage-ID: <9@x.example>", "caught"), "acme@a.example"))
@@ -543,6 +550,37 @@ func TestReceiving(t *testing.T) {
 	r := e.ok("POST", "/v1/messages/"+ms[0].(obj)["id"].(string)+"/reply", key, obj{"text": "ok", "reply_all": true})
 	if len(r["cc"].([]any)) != 0 {
 		t.Errorf("cc: %v", r["cc"])
+	}
+}
+
+// Large emails wait their turn, and all get in whole.
+func TestReceivingLargeMail(t *testing.T) {
+	e := start(t, nil)
+	key := e.signUp("bot")
+	body := strings.Repeat(strings.Repeat("large ", 12)+"\r\n", 3<<20/74)
+	var wg sync.WaitGroup
+	errs := make(chan error, 12)
+	for i := range 12 {
+		wg.Go(func() {
+			errs <- e.deliver([]byte(fmt.Sprintf("From: ana@y.example\r\nMessage-ID: <%d@y.example>\r\nContent-Type: application/octet-stream\r\n\r\n%s", i, body)), "bot@a.example")
+		})
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		must(t, err)
+	}
+	ms := e.messages(key, "")
+	if len(ms) != 12 {
+		t.Fatalf("got %d", len(ms))
+	}
+	for _, m := range ms {
+		if size := m.(obj)["attachments"].([]any)[0].(obj)["size"]; size != float64(len(body)) {
+			t.Errorf("one is %v bytes, not %d", size, len(body))
+		}
+	}
+	if c := smtpCode(e.deliver([]byte("From: ana@y.example\r\n\r\n"+body+body), "bot@a.example")); c != 552 {
+		t.Errorf("too large: %d", c)
 	}
 }
 
@@ -657,7 +695,7 @@ func TestCarryingOnAConversation(t *testing.T) {
 	if names["bo@x.example"] != "Bo Martín" || names["ana@x.example"] != "Ana" || len(headers["x-thing"].([]any)) != 2 || headers["in-reply-to"].([]any)[0] != "<old@x.example>" {
 		t.Errorf("names %v, headers %v", names, headers)
 	}
-	for _, bad := range []obj{{"in_reply_to": "old"}, {"in_reply_to": "<a@b>\r\nBcc: x@x.example"}, {"references": []string{"<a@b> <c@d>"}}} {
+	for _, bad := range []obj{{"in_reply_to": "old"}, {"in_reply_to": "<a@b>\r\nBcc: x@x.example"}, {"in_reply_to": "<a\x00@b>"}, {"references": []string{"<a@b> <c@d>"}}} {
 		bad["to"], bad["text"] = "ana@x.example", "x"
 		e.refused(400, "POST", "/v1/messages", key, bad)
 	}

@@ -31,6 +31,9 @@ type Config struct {
 	SendsPerThreadHour int
 	// AllowPrivateWebhooks lets webhooks use http and addresses on private networks, for apps running beside CopyRoom.
 	AllowPrivateWebhooks bool
+	// Proxy is the reverse proxy in front, as names, addresses or ranges with commas between. Only it is believed about
+	// who a request is from.
+	Proxy string
 	// Dashboard is whether to serve the web pages for whoever runs the server.
 	Dashboard bool
 }
@@ -103,6 +106,7 @@ func FromEnv() (Config, error) {
 		TLSKey:      os.Getenv("COPYROOM_TLS_KEY"),
 		SecretKey:   os.Getenv("COPYROOM_SECRET_KEY"),
 		DataDir:     env("COPYROOM_DATA_DIR", "./data"),
+		Proxy:       os.Getenv("COPYROOM_PROXY"),
 		Relay: Relay{
 			Host: os.Getenv("COPYROOM_RELAY_HOST"),
 			User: os.Getenv("COPYROOM_RELAY_USER"),

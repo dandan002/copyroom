@@ -18,6 +18,7 @@ import (
 	"math/big"
 	"net"
 	"net/mail"
+	"os"
 	"strings"
 	"time"
 
@@ -41,14 +42,18 @@ func New(cfg config.Config, st *store.Store, resolver spf.DNSResolver, log *slog
 	if err != nil {
 		return nil, err
 	}
-	s := smtp.NewServer(&backend{cfg, st, ownKeys{resolver, st}, log})
+	dir := cfg.DataDir
+	if dir != "" && os.MkdirAll(dir, 0o700) != nil {
+		dir = ""
+	}
+	s := smtp.NewServer(&backend{cfg, st, ownKeys{resolver, st}, log, dir, make(chan struct{}, largeAtOnce)})
 	s.Addr = cfg.SMTPAddr
 	s.Domain = cfg.Hostname
 	s.MaxMessageBytes = cfg.MaxMessageBytes
 	s.MaxRecipients = 100
 	// The standard says 1000, and plenty of real mail ignores it.
 	s.MaxLineLength = 1 << 20
-	s.ReadTimeout = 5 * time.Minute
+	// How long to wait for a client is up to Limit: the timeout here would be for the whole of an email.
 	s.WriteTimeout = time.Minute
 	s.TLSConfig = &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}
 	s.ErrorLog = slog.NewLogLogger(log.Handler(), slog.LevelDebug)
@@ -77,6 +82,9 @@ type backend struct {
 	store    *store.Store
 	resolver spf.DNSResolver
 	log      *slog.Logger
+	// dir is where large emails wait while they arrive, and large has room for those being dealt with.
+	dir   string
+	large chan struct{}
 }
 
 func (b *backend) NewSession(c *smtp.Conn) (smtp.Session, error) {
@@ -131,10 +139,11 @@ func (s *session) Rcpt(to string, _ *smtp.RcptOptions) error {
 var tryLater = &smtp.SMTPError{Code: 451, EnhancedCode: smtp.EnhancedCode{4, 3, 0}, Message: "Temporary trouble, please try again"}
 
 func (s *session) Data(r io.Reader) error {
-	raw, err := io.ReadAll(r)
+	raw, done, err := s.read(r)
 	if err != nil {
 		return err
 	}
+	defer done()
 	ctx, cancel := context.WithTimeout(context.Background(), saveFor)
 	defer cancel()
 

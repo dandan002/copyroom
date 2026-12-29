@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/emersion/go-smtp"
-	"golang.org/x/net/netutil"
 
 	"github.com/dandan002/copyroom/internal/api"
 	"github.com/dandan002/copyroom/internal/config"
@@ -25,9 +24,6 @@ import (
 	"github.com/dandan002/copyroom/internal/store"
 	"github.com/dandan002/copyroom/internal/webhook"
 )
-
-// Each may hold a whole email in memory.
-const maxSMTPConnections = 100
 
 func serve(ctx context.Context, cfg config.Config, st *store.Store, box *secret.Box, sending *relay.Source) error {
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
@@ -79,7 +75,7 @@ func serve(ctx context.Context, cfg config.Config, st *store.Store, box *secret.
 		}
 	}()
 	go func() {
-		if err := in.Serve(netutil.LimitListener(smtpListener, maxSMTPConnections)); err != nil && !errors.Is(err, smtp.ErrServerClosed) {
+		if err := in.Serve(inbound.Limit(smtpListener)); err != nil && !errors.Is(err, smtp.ErrServerClosed) {
 			failed <- fmt.Errorf("smtp: %w", err)
 		}
 	}()

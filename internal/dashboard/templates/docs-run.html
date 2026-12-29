@@ -24,6 +24,14 @@
 <li>fails its checks, when the sender's domain asks for such mail to be refused</li>
 <li>has been passed between servers too many times</li></ul>
 <p>Everything else is delivered, and marked if its sender isn't verified. If an email has more than 500 parts, or parts more than 20 levels deep, the rest are left out of its text and attachments. Its original source still has them.</p></section>
+<section><h2 id="strangers">Limits on strangers</h2>
+<p>Anyone on the internet can reach the server, so these keep one of them from using it all up. You can't change them.</p>
+<ul><li>One address can have 10 connections open to send mail, and everyone together 200. An IPv6 address counts as its whole /64 network. Beyond that they're told to come back later, which mail servers do.</li>
+<li>A sender that says nothing for a minute is cut off, and so is one that hasn't finished in half an hour. If an email was cut short, its sender's mail server tries again.</li>
+<li>Large emails wait on disk while they arrive, and are read four at a time.</li>
+<li>One address can try 10 passwords in 15 minutes. That doesn't lock out anyone at another address, and a <a href="#locked-out">sign-in link</a> always works.</li>
+<li>An MCP request without a key in its header can be at most 64 KB.</li></ul>
+<p>Where Docker or a load balancer hides senders' addresses, only the total of 200 connections holds. If you use a reverse proxy of your own, set <code>COPYROOM_PROXY</code>, or wrong passwords from anyone count against everyone.</p></section>
 <section><h2 id="problems">When something's wrong</h2>
 <ol class="list panel">
 <li><div class="main"><b>No mail arrives</b><p>Check the domain's page in the dashboard for records to fix. If they're right, ask your host whether it blocks incoming port 25; some do.</p></div></li>
@@ -41,6 +49,7 @@
 <li><div class="main"><b><code>COPYROOM_SENDS_PER_THREAD_HOUR</code></b><p>The most in one conversation. 20 unless you change it.</p></div></li>
 <li><div class="main"><b><code>COPYROOM_MAX_MESSAGE_MB</code></b><p>The largest email, in or out. 25 unless you change it.</p></div></li>
 <li><div class="main"><b><code>COPYROOM_DASHBOARD</code></b><p>Set it to false to turn off the dashboard, and these docs.</p></div></li>
+<li><div class="main"><b><code>COPYROOM_PROXY</code></b><p>The reverse proxy in front, as a name, address or range, with commas between if there are several. It's believed about where a visitor is, by the last address in X-Forwarded-For, so it has to add that itself. The one that comes with CopyRoom is already set.</p></div></li>
 <li><div class="main"><b><code>COPYROOM_SECRET_KEY</code></b><p>Unlocks the secrets in the database: 32 bytes, in base64. Without it, one is made and kept in <code>/data/secret.key</code>.</p></div></li>
 <li><div class="main"><b><code>COPYROOM_RELAY_HOST</code>, <code>COPYROOM_RELAY_PORT</code>, <code>COPYROOM_RELAY_USER</code>, <code>COPYROOM_RELAY_PASS</code>, <code>COPYROOM_RELAY_TLS</code></b><p>The sending service, in place of the one set in the dashboard. TLS is starttls, tls or none.</p></div></li>
 <li><div class="main"><b><code>COPYROOM_SEND_DIRECT</code></b><p>Set it to true to use no sending service, and deliver straight to each recipient's mail server. It skips the checks the dashboard makes first.</p></div></li>
