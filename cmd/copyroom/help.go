@@ -20,6 +20,11 @@ var serverHelp = []struct {
 }{
 	{"On the server", []use{
 		{"setup", "show what's set up and what to do next", [][2]string{{"--json", "for a program"}}},
+		{"check", "see whether the internet can reach this server: its name, https and mail", [][2]string{
+			{"--name", "only whether its name points here"},
+			{"--wait <time>", "keep looking until it can, or for this long, such as 10m"},
+			{"--json", "for a program"},
+		}},
 		{"dashboard", "make a link that signs you in to the dashboard, once", nil},
 		{"serve", "run the server", nil},
 	}},

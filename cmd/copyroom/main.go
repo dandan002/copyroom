@@ -59,7 +59,7 @@ func run(ctx context.Context, t *ui.Terminal, args []string) error {
 		return cli.Run(ctx, cli.Standard(), args)
 	}
 	args = args[1:]
-	if cmd != "serve" && cmd != "dashboard" && cmd != "setup" {
+	if cmd != "serve" && cmd != "dashboard" && cmd != "setup" && cmd != "check" {
 		if len(args) == 0 {
 			return fmt.Errorf("unknown command %q; see copyroom help", cmd)
 		}
@@ -76,6 +76,18 @@ func run(ctx context.Context, t *ui.Terminal, args []string) error {
 	}
 	if err != nil {
 		return err
+	}
+	if cmd == "check" {
+		// It's for before there's a database too.
+		a := &admin{Terminal: t, cfg: cfg}
+		_, rest, err := parse(a, c, cmd, args)
+		if err != nil {
+			return err
+		}
+		if len(rest) != c.args {
+			return wrongArguments(cmd, c.args, rest)
+		}
+		return c.run(a, ctx, rest)
 	}
 	st, err := store.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
@@ -98,23 +110,11 @@ func run(ctx context.Context, t *ui.Terminal, args []string) error {
 	}
 
 	a := &admin{Terminal: t, cfg: cfg, sending: sending, store: st, box: box}
-	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
-	fs.Usage = func() {}
-	org := fs.String("org", "default", "")
-	if c.flags != nil {
-		c.flags(a, fs)
+	org, rest, err := parse(a, c, cmd, args)
+	if err != nil {
+		return err
 	}
-	// Flags may come before or after the rest.
-	var rest []string
-	for len(args) > 0 {
-		if err := fs.Parse(args); err != nil {
-			return err
-		}
-		if args = fs.Args(); len(args) > 0 {
-			rest, args = append(rest, args[0]), args[1:]
-		}
-	}
-	if a.org, err = st.Org(ctx, *org); err != nil {
+	if a.org, err = st.Org(ctx, org); err != nil {
 		return err
 	}
 	if ask := asks[cmd]; ask != nil && len(rest) == 0 && c.args == 1 && t.Asks() && !a.json {
@@ -128,4 +128,23 @@ func run(ctx context.Context, t *ui.Terminal, args []string) error {
 		return wrongArguments(cmd, c.args, rest)
 	}
 	return c.run(a, ctx, rest)
+}
+
+// parse reads a command's flags, which may come before or after the rest.
+func parse(a *admin, c command, cmd string, args []string) (org string, rest []string, err error) {
+	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
+	fs.Usage = func() {}
+	fs.StringVar(&org, "org", "default", "")
+	if c.flags != nil {
+		c.flags(a, fs)
+	}
+	for len(args) > 0 {
+		if err := fs.Parse(args); err != nil {
+			return "", nil, err
+		}
+		if args = fs.Args(); len(args) > 0 {
+			rest, args = append(rest, args[0]), args[1:]
+		}
+	}
+	return org, rest, nil
 }

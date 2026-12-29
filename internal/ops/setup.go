@@ -48,9 +48,8 @@ func Progress(ctx context.Context, st *store.Store, cfg config.Config, sending c
 	}
 
 	name := Step{ID: "name", Title: "Public name"}
-	if cfg.Hostname == "localhost" {
-		name.Now = "only this machine can reach it"
-		name.Do = "To get mail from the internet, run CopyRoom on a server with a public IP address and put COPYROOM_HOSTNAME=<name> in its .env. Agents here can send without it."
+	if cfg.Sandbox {
+		name.Done, name.Now = true, "not needed in the sandbox"
 	} else if ips, err := dns.LookupHost(ctx, cfg.Hostname); err != nil || len(ips) == 0 {
 		name.Now = cfg.Hostname + " doesn't point anywhere yet"
 		name.Do = "Add an A record for " + cfg.Hostname + " with this server's public IP address."
@@ -95,10 +94,6 @@ func Progress(ctx context.Context, st *store.Store, cfg config.Config, sending c
 	}
 
 	s.Steps, s.Done = []Step{domain, name, send, records, invite}, true
-	if cfg.Hostname == "localhost" {
-		// The others come first: they're enough to send.
-		s.Steps = []Step{domain, send, records, invite, name}
-	}
 	for i := range s.Steps {
 		if s.Steps[i].Done {
 			s.Steps[i].Do = ""

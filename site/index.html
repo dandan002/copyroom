@@ -155,22 +155,14 @@ for await (const m of mail.inbox()) {
 
 <section class="wide" id="run">
   <div class="post">
-    <div><h2>Try it locally</h2><p class="lede">You need Docker and a domain.</p>
+    <div><h2>Run it on your server</h2><p class="lede">You need Docker and a domain.</p>
     <div class="actions"><a class="button primary" href="https://docs.copyroom.dev/">Setup guide</a><a class="button" href="https://github.com/dandan002/copyroom">View the source</a></div></div>
     <div class="panel try">
-      <div class="tabs" role="tablist" aria-label="Where to run it"><button type="button" role="tab" id="local-tab" aria-controls="local" aria-selected="true">Local</button><button type="button" role="tab" id="server-tab" aria-controls="server" aria-selected="false" tabindex=-1>Server</button></div>
-    <div class="way" role="tabpanel" id="local" aria-labelledby="local-tab">
+      <div class="way">
 <div class="code"><pre tabindex="0">git clone https://github.com/dandan002/copyroom
 cd copyroom
-./local.sh</pre></div>
-    </div>
-    <div class="way" role="tabpanel" id="server" aria-labelledby="server-tab" hidden>
-<div class="code"><pre tabindex="0">git clone https://github.com/dandan002/copyroom
-cd copyroom
-echo COPYROOM_HOSTNAME=mail.acme.com &gt; .env
-docker compose --profile https up -d --wait
-docker compose exec copyroom copyroom dashboard</pre></div>
-    </div>
+./setup.sh mail.acme.com</pre></div>
+      </div>
     </div>
   </div>
 </section>

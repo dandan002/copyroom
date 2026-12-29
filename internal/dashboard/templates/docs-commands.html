@@ -19,6 +19,7 @@
 <p>The same program sets the server up, for when you'd rather not use the dashboard. Run these in CopyRoom's folder, after <code>docker compose exec copyroom</code>.</p>
 <ol class="list panel">
 <li><div class="main"><b><code>copyroom dashboard</code></b><p>Make a link that signs you in, once</p></div></li>
+<li><div class="main"><b><code>copyroom check</code></b><p>See whether the internet can reach the server: its name, certificate and port 25. <code>--wait 10m</code> keeps looking until it can</p></div></li>
 <li><div class="main"><b><code>copyroom setup</code></b><p>Show what's set up and what to do next. Add <code>--json</code> for a program</p></div></li>
 <li><div class="main"><b><code>copyroom domain add &lt;domain&gt;</code></b><p>Add a domain and show its DNS records</p></div></li>
 <li><div class="main"><b><code>copyroom domain connect &lt;domain&gt;</code></b><p>Add the records at Cloudflare, Vercel, DigitalOcean or Porkbun. It asks for an API token, which isn't kept</p></div></li>

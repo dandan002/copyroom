@@ -78,7 +78,7 @@ func (d *Dashboard) overviewPage(w http.ResponseWriter, r *http.Request, status 
 			steps[2].Text, steps[2].Auto = strings.TrimSpace("CopyRoom can add them for you: "+zone+" is at "+h.Name+". "+also), true
 		}
 	}
-	data := map[string]any{"Steps": steps, "Finished": finished, "Totals": t, "Domains": domains, "Entry": entryOf(typed, problem), "Localhost": d.cfg.Hostname == "localhost"}
+	data := map[string]any{"Steps": steps, "Finished": finished, "Totals": t, "Domains": domains, "Entry": entryOf(typed, problem)}
 	if len(domains) > 0 {
 		data["Domain"] = domains[0]
 	}
@@ -309,7 +309,7 @@ func (d *Dashboard) domainData(dom store.Domain, rs []record, checked bool, zone
 	}
 	return map[string]any{
 		"Domain": dom, "Records": rs, "Checked": checked, "Missing": missing, "Zone": zone, "Provider": provider, "ProviderLink": link, "Addresses": addresses,
-		"Agents": agents, "SettingUp": settingUp, "Sending": d.sending.Get().Enabled(), "Service": serviceFor(d.sending.Get()), "SES": d.sending.Get().IsSES(), "Region": relay.SESRegion(d.sending.Get().Host), "Localhost": d.cfg.Hostname == "localhost", "CanRegister": relay.CanRegister(d.sending.Get()), "Local": d.cfg.Hostname == "localhost" && dom.VerifiedAt != nil,
+		"Agents": agents, "SettingUp": settingUp, "Sending": d.sending.Get().Enabled(), "Service": serviceFor(d.sending.Get()), "SES": d.sending.Get().IsSES(), "Region": relay.SESRegion(d.sending.Get().Host), "CanRegister": relay.CanRegister(d.sending.Get()), "Sandbox": d.cfg.Sandbox,
 	}
 }
 

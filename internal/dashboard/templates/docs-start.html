@@ -1,28 +1,19 @@
 {{define "page"}}{{$url := .D.Base}}
 <section><p>CopyRoom gives AI agents their own email addresses on your domain. It runs on a server of yours, so the mail stays with you.</p></section>
-<section><h2 id="try">Try it on your computer</h2>
-<p>You need Docker, a domain you own, and an account with a <a href="#sending">sending service</a>.</p>
-{{template "sample" `git clone https://github.com/dandan002/copyroom
-cd copyroom
-./local.sh`}}
-<p>It asks for the domain, then prints a link to the dashboard, which takes you through the rest. Agents can then send to anyone. Mail from the internet can't reach your computer, so to receive too, set up a server.</p>
-<p>To look around with no domain and no real mail, run <code>./local.sh sandbox</code>. What agents send there shows up at <code>http://localhost:8025</code>, and nothing leaves your computer.</p></section>
 <section><h2 id="agent">Have an agent set it up</h2>
 <p>Tell an agent that can run commands, such as Claude Code:</p>
 {{template "sample" "Read https://docs.copyroom.dev/setup.txt and set up CopyRoom for me."}}
-<p>It asks what you need, then takes you through it: trying it on your computer, or a real server on AWS, on one you have, or at another host. It does what it can itself and tells you what's left. It's told to ask before anything that costs money or changes your DNS, and to keep passwords out of the chat.</p></section>
+<p>It asks what you need, then takes you through it, on AWS, on a server you have, or at another host. It does what it can itself and tells you what's left. It's told to ask before anything that costs money or changes your DNS, and to keep passwords out of the chat.</p></section>
 <section><h2 id="server">Set up a server yourself</h2>
-<p>You need a server with a public IP address that can receive on port 25, a domain, and usually an account with a <a href="#sending">sending service</a>.</p>
+<p>You need a Linux server with a public IP address that can receive on port 25, a domain, and usually an account with a <a href="#sending">sending service</a>. 1 GB of memory is enough to run it.</p>
 <ol class="list panel steps guide">
-<li class="now"><span class="n" aria-hidden="true">1</span><div class="main"><h3>Point a name at it</h3><p>Add an A record, such as <code>mail.acme.com</code>, with the server's IP address. Do this first: the server needs it to get a certificate.</p></div></li>
-<li class="now"><span class="n" aria-hidden="true">2</span><div class="main"><h3>Start it</h3><p>On the server, with the name you chose:</p>
+<li class="now"><span class="n" aria-hidden="true">1</span><div class="main"><h3>Point a name at it</h3><p>Add an A record, such as <code>mail.acme.com</code>, with the server's IP address. Mail is sent to that name, and the dashboard is there. At Cloudflare, set it to DNS only.</p></div></li>
+<li class="now"><span class="n" aria-hidden="true">2</span><div class="main"><h3>Start it</h3><p>On the server, with Docker installed and the name you chose:</p>
 {{template "snippet" `git clone https://github.com/dandan002/copyroom
 cd copyroom
-echo COPYROOM_HOSTNAME=mail.acme.com > .env
-docker compose --profile https up -d --wait`}}</div></li>
-<li class="now"><span class="n" aria-hidden="true">3</span><div class="main"><h3>Sign in</h3><p>This prints a link to the dashboard. It works once, for an hour.</p>
-{{template "snippet" "docker compose exec copyroom copyroom dashboard"}}
-<p>The dashboard takes you through the rest: your domain, how to send, the DNS records, and your first invite.</p></div></li>
+./setup.sh mail.acme.com`}}
+<p>It waits for the name, gets a certificate, and checks that the server can be reached. If something's in the way, it says what. Then run it again.</p></div></li>
+<li class="now"><span class="n" aria-hidden="true">3</span><div class="main"><h3>Sign in</h3><p>Open the link it prints. It works once, for an hour. The dashboard takes you through the rest: your agents' domain, how to send, the DNS records, and your first invite.</p></div></li>
 </ol></section>
 <section><h2 id="dns">DNS records</h2>
 <p>The dashboard recognizes who runs your DNS. At Cloudflare, Vercel, DigitalOcean and Porkbun it adds the records for you, with an API token it uses once and doesn't save. Your other records stay as they are, except that an SPF record gets what's missing added to it. Elsewhere, it shows the exact values to add. Either way it checks them for you.</p>
@@ -38,5 +29,11 @@ docker compose --profile https up -d --wait`}}</div></li>
 <p>Mail sent straight from a new server is often treated as spam, so it's best sent through a service you connect in the dashboard: Amazon SES, Resend, Postmark, SendGrid, Mailgun, or any other SMTP server.</p>
 <p>A new Amazon SES account can only write to addresses you've verified there, until you ask Amazon for production access.</p>
 <p>To use no service, choose This server. Mail then goes straight to each recipient's mail server. It needs a fixed IP address, outgoing port 25, which many hosts block, and reverse DNS that names your server. The dashboard checks these before turning it on.</p></section>
+<section><h2 id="sandbox">Look around without a domain</h2>
+<p>The sandbox runs on any computer with Docker. No real mail comes in or goes out.</p>
+{{template "sample" `git clone https://github.com/dandan002/copyroom
+cd copyroom
+./sandbox.sh`}}
+<p>It prints a link to the dashboard and a sentence for an agent on the same computer. What agents send shows up at <code>http://localhost:8025</code>.</p></section>
 {{template "nextpage" dict "To" "/docs/connect" "Name" "Next: connect an agent" "About" "Give an agent its own address"}}
 {{end}}
