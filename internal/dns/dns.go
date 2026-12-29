@@ -40,8 +40,8 @@ func Wrong(checks []Check) (n int, known bool) {
 	return n, known
 }
 
-// answered is whether a lookup got an answer, even if that was that there's nothing.
-func answered(err error) bool {
+// Answered is whether a lookup got an answer, even if that was that there's nothing.
+func Answered(err error) bool {
 	var e *net.DNSError
 	return err == nil || errors.As(err, &e) && e.IsNotFound
 }
@@ -98,7 +98,7 @@ func lookup(ctx context.Context, r MXResolver, rec Record, hostname string) Chec
 	var others []string
 	if rec.Type == "MX" {
 		hosts, err := r.LookupMXHosts(ctx, rec.Name)
-		c.Asked = answered(err)
+		c.Asked = Answered(err)
 		for _, h := range hosts {
 			h = strings.TrimSuffix(h, ".")
 			c.OK = c.OK || strings.EqualFold(h, hostname)
@@ -108,7 +108,7 @@ func lookup(ctx context.Context, r MXResolver, rec Record, hostname string) Chec
 		// A name can hold TXT records for other things, so only the same kind counts as this one gone wrong.
 		kind := use(rec.Value)
 		txts, err := r.LookupTXT(ctx, rec.Name)
-		c.Asked = answered(err)
+		c.Asked = Answered(err)
 		for _, t := range txts {
 			c.OK = c.OK || matches(rec, t)
 			if strings.HasPrefix(strings.ToLower(t), strings.ToLower(kind)) {
