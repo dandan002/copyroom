@@ -26,8 +26,8 @@
       {{range .Docs}}{{template "nav" dict "At" $.Nav "ID" .ID "Name" .Name "To" .Path}}
       {{end}}</nav>
     <div class="foot">
-      {{if not .Site}}<a href="/dashboard">{{template "icon" "back"}}<span>Dashboard</span></a>
-      {{end}}<a href="https://github.com/dandan002/copyroom" target="_blank" rel="noreferrer">{{template "icon" "external"}}<span>Source</span></a>
+      {{if .Site}}<a href="https://copyroom.dev">{{template "icon" "back"}}<span>Home</span></a>{{else}}<a href="/dashboard">{{template "icon" "back"}}<span>Dashboard</span></a>{{end}}
+      <a href="https://github.com/dandan002/copyroom" target="_blank" rel="noreferrer">{{template "icon" "external"}}<span>Source</span></a>
       {{if not .Site}}<p class="host">{{.Host}}</p>{{end}}
     </div>
   </header>
