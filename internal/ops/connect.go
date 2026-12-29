@@ -38,10 +38,13 @@ func Consider(ctx context.Context, z Zones, hostname, typed string) error {
 	if err != nil {
 		return err
 	}
+	hosts, err := z.LookupMXHosts(ctx, name)
 	if zone, _ := z.Zone(ctx, name); zone == "" {
+		if !dns.Answered(err) {
+			return Doubt{Text: "Couldn't look up " + name + ", because DNS isn't answering. Try again in a moment."}
+		}
 		return Doubt{Text: "Can't find " + name + " in DNS. Check the spelling, and that you've registered it."}
 	}
-	hosts, _ := z.LookupMXHosts(ctx, name)
 	for _, h := range hosts {
 		h = strings.TrimSuffix(strings.ToLower(h), ".")
 		if h == "" || h == hostname {

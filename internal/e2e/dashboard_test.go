@@ -453,6 +453,9 @@ func TestDashboardDoubts(t *testing.T) {
 	}
 	_, page := b.post("/dashboard/domains", url.Values{"domain": {"typo.unregistered"}})
 	has(t, page, "Check the spelling", `name="anyway" value="typo.unregistered"`)
+	// Hearing nothing doesn't mean it isn't there.
+	_, page = b.post("/dashboard/domains", url.Values{"domain": {"real.unanswered"}})
+	has(t, page, "DNS isn&#39;t answering", `name="anyway" value="real.unanswered"`)
 	// The button leaves the suggestion that's in the box alone.
 	b.post("/dashboard/domains", url.Values{"domain": {"agents.acme.example"}, "anyway": {"acme.example"}})
 	if _, err := e.store.Domain(context.Background(), e.domain.OrgID, "acme.example"); err != nil {

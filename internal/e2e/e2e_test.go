@@ -53,6 +53,9 @@ func (d *fakeDNS) LookupTXT(_ context.Context, name string) ([]string, error) {
 	return nil, &net.DNSError{Err: "no such host", Name: name, IsNotFound: true}
 }
 func (d *fakeDNS) LookupMXHosts(_ context.Context, name string) ([]string, error) {
+	if strings.HasSuffix(name, ".unanswered") {
+		return nil, &net.DNSError{Err: "i/o timeout", Name: name, IsTimeout: true}
+	}
 	v, err := d.LookupTXT(context.Background(), "mx:"+name)
 	return v, err
 }
@@ -66,7 +69,7 @@ func (d *fakeDNS) LookupHost(_ context.Context, name string) ([]string, error) {
 	return []string{"203.0.113.9"}, nil
 }
 func (d *fakeDNS) Zone(_ context.Context, name string) (string, []string) {
-	if strings.HasSuffix(name, ".unregistered") {
+	if strings.HasSuffix(name, ".unregistered") || strings.HasSuffix(name, ".unanswered") {
 		return "", nil
 	}
 	return "example", []string{"ada.ns.cloudflare.com."}
