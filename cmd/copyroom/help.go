@@ -11,7 +11,7 @@ import (
 // use is what a command takes and does.
 type use struct {
 	usage, about string
-	flags        [][2]string
+	flags        [][2]string // one without a name says more about the command
 }
 
 var serverHelp = []struct {
@@ -30,7 +30,8 @@ var serverHelp = []struct {
 		{"domain catch-all <domain> <name>", "send unclaimed addresses to one agent (\"none\" to stop)", nil},
 	}},
 	{"Sending", []use{
-		{"sending set <service>", "send through ses, resend, postmark, sendgrid, mailgun, other or direct, once a test connection works. The password is asked for, or read from standard input", [][2]string{
+		{"sending set <service>", "send through ses, resend, postmark, sendgrid, mailgun, other or direct, once a test connection works", [][2]string{
+			{"", "The password is asked for, or read from standard input"},
 			{"--user <name>", "the username, if the service has one"},
 			{"--region <region>", "for ses, such as us-east-1"},
 			{"--aws-secret", "for ses, if the password is an IAM user's secret access key"},
@@ -68,39 +69,36 @@ const helpSize = 32 // what fits the longest usage
 func help(t *ui.Terminal) string {
 	ink := t.Ink()
 	var b strings.Builder
-	line := func(indent, name, about string, how func(string) string) {
+	line := func(name, about string) {
 		for i, l := range ui.Wrap(about, max(min(t.Width, 100)-helpSize-5, 24)) {
 			if i > 0 {
 				name = ""
 			}
-			fmt.Fprintf(&b, "  %s  %s\n", how(ui.Fit(indent+name, helpSize)), ink.Dim(l))
+			fmt.Fprintf(&b, "  %s  %s\n", ink.Blue(ui.Fit(name, helpSize)), ink.Dim(l))
 		}
 	}
-	plain := func(s string) string { return s }
 	fmt.Fprintf(&b, "%s gives AI agents their own email addresses, on a domain you control.\n\n", ink.Bold("CopyRoom"))
 	fmt.Fprintf(&b, "%s\n  copyroom <command>\n  copyroom help <command>\n\n", ink.Bold("Usage"))
 	fmt.Fprintf(&b, "%s\n", ink.Bold("Email, from any computer"))
 	for _, u := range cli.Usage() {
-		line("", u[0], u[1], ink.Blue)
+		line(u[0], u[1])
 	}
 	for _, s := range serverHelp {
 		fmt.Fprintf(&b, "\n%s\n", ink.Bold(s.title))
 		for _, u := range s.uses {
-			line("", u.usage, u.about, ink.Blue)
-			for _, f := range u.flags {
-				line("  ", f[0], f[1], plain)
-			}
+			line(u.usage, u.about)
 		}
 	}
 	b.WriteString("\n")
-	for _, l := range ui.Wrap("Email commands all take --json. Server commands other than serve take --org <name>, for servers shared by several customers, and get their settings from COPYROOM_* environment variables; see the README.", min(t.Width, 100)-1) {
+	for _, l := range ui.Wrap("For a command's options: copyroom help <command>. Email commands all take --json. Server commands other than serve take --org <name>, for servers shared by several customers, and get their settings from COPYROOM_* environment variables; see the README.", min(t.Width, 100)-1) {
 		b.WriteString(ink.Dim(l) + "\n")
 	}
 	return b.String()
 }
 
 // helpFor is all there is to say about one of the server's commands, or a group of them such as "domain".
-func helpFor(name string, ink ui.Ink) string {
+func helpFor(name string, t *ui.Terminal) string {
+	ink := t.Ink()
 	var b strings.Builder
 	for _, s := range serverHelp {
 		for _, u := range s.uses {
@@ -110,9 +108,16 @@ func helpFor(name string, ink ui.Ink) string {
 			if b.Len() > 0 {
 				b.WriteString("\n")
 			}
-			fmt.Fprintf(&b, "%s\n  %s.\n", ink.Blue("copyroom "+u.usage), strings.ToUpper(u.about[:1])+u.about[1:])
-			for _, f := range u.flags {
-				fmt.Fprintf(&b, "    %s  %s\n", ui.Fit(f[0], 22), ink.Dim(f[1]))
+			fmt.Fprintf(&b, "%s\n", ink.Blue("copyroom "+u.usage))
+			about, flags := strings.ToUpper(u.about[:1])+u.about[1:]+".", u.flags
+			if len(flags) > 0 && flags[0][0] == "" {
+				about, flags = about+" "+flags[0][1]+".", flags[1:]
+			}
+			for _, l := range ui.Wrap(about, max(min(t.Width, 100)-3, 24)) {
+				fmt.Fprintf(&b, "  %s\n", l)
+			}
+			for _, f := range flags {
+				t.Option(&b, "    ", f[0], f[1])
 			}
 		}
 	}

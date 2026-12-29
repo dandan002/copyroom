@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/dandan002/copyroom/internal/ui"
 )
 
 func TestParse(t *testing.T) {
@@ -212,7 +214,7 @@ func TestHelp(t *testing.T) {
 		t.Errorf("help lists %d of %d commands", len(Order), len(commands))
 	}
 	for _, name := range Order {
-		if h := Help(name, false); !strings.Contains(h, "copyroom "+commands[name].usage) || !strings.Contains(h, "--json") {
+		if h := Help(name, &ui.Terminal{Width: 80}); !strings.Contains(h, "copyroom "+commands[name].usage) || !strings.Contains(h, "--json") {
 			t.Errorf("%s: %s", name, h)
 		}
 	}

@@ -148,11 +148,11 @@ func (a *admin) showAdded(d store.Domain) {
 
 // showRecord shows a record for people, each part whole and on a line of its own to copy from.
 func (a *admin) showRecord(m ui.Mark, c dns.Check) {
-	why := c.Why
+	why := strings.ToUpper(c.Why[:1]) + c.Why[1:]
 	if !c.Required {
 		why += ". Recommended"
 	}
-	a.List([]ui.Item{{Mark: m, Name: c.Type, Text: why}})
+	a.List([]ui.Item{{Mark: m, Name: ui.Fit(c.Type, 3), Text: why}})
 	a.Field("Name", 5, c.Name)
 	a.Field("Value", 5, a.Ink().Blue(c.Value))
 	if c.Found != "" {
@@ -178,7 +178,11 @@ func (a *admin) showChecks(d store.Domain, checks []dns.Check) {
 	}
 	for _, c := range checks {
 		if !c.OK {
-			a.showRecord(ui.Bad, c)
+			mark := ui.Bad
+			if !c.Required && c.Found == "" {
+				mark = ui.Todo
+			}
+			a.showRecord(mark, c)
 		}
 	}
 }

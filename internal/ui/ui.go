@@ -279,6 +279,14 @@ func wrapTo(s string, n int) []string {
 	return append(lines, now)
 }
 
+// Option adds a flag and what it's for to some help.
+func (t *Terminal) Option(b *strings.Builder, indent, name, about string) {
+	for _, l := range wrapTo(about, max(min(t.Width, 100)-len(indent)-25, 16)) {
+		fmt.Fprintf(b, "%s%s  %s\n", indent, Fit(name, max(22, Columns(name))), t.Ink().Dim(l))
+		name = ""
+	}
+}
+
 // Wrap is text in lines of up to n columns.
 func Wrap(s string, n int) []string { return wrapTo(s, n) }
 

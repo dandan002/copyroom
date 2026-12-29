@@ -43,11 +43,11 @@ func main() {
 func run(ctx context.Context, t *ui.Terminal, args []string) error {
 	if len(args) == 0 || args[0] == "help" || args[0] == "-h" || args[0] == "--help" {
 		if len(args) == 2 && cli.Has(args[1]) {
-			fmt.Print(cli.Help(args[1], t.Ink()))
+			fmt.Print(cli.Help(args[1], t))
 			return nil
 		}
 		if len(args) > 1 {
-			if h := helpFor(strings.Join(args[1:], " "), t.Ink()); h != "" {
+			if h := helpFor(strings.Join(args[1:], " "), t); h != "" {
 				fmt.Print(h)
 				return nil
 			}

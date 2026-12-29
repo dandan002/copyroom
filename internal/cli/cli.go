@@ -119,13 +119,14 @@ func Docs() []Doc {
 }
 
 // Help is the same as text.
-func Help(name string, ink ui.Ink) string {
+func Help(name string, t *ui.Terminal) string {
+	ink := t.Ink()
 	d := Docs()[slices.Index(Order, name)]
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s.\n\n%s\n  copyroom %s\n", strings.ToUpper(d.About[:1])+d.About[1:], ink.Bold("Usage"), d.Usage)
 	b.WriteString("\n" + ink.Bold("Options") + "\n")
 	for _, f := range d.Flags {
-		fmt.Fprintf(&b, "  %s  %s\n", ui.Fit(strings.TrimSpace("--"+f.Name+" "+f.Value), 22), ink.Dim(f.About))
+		t.Option(&b, "  ", strings.TrimSpace("--"+f.Name+" "+f.Value), f.About)
 	}
 	if d.More != "" {
 		b.WriteString("\n")
@@ -154,7 +155,7 @@ func Run(ctx context.Context, t Terminal, args []string) error {
 	common(fs, c)
 	rest, err := parse(fs, args[1:])
 	if errors.Is(err, flag.ErrHelp) {
-		fmt.Fprint(t.Out, Help(args[0], t.Ink()))
+		fmt.Fprint(t.Out, Help(args[0], &t.Terminal))
 		return nil
 	}
 	if err == nil && (len(rest) < cmd.min || cmd.max >= 0 && len(rest) > cmd.max) {
