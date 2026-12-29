@@ -1,0 +1,7 @@
+// The page at copyroom.dev: these files as they are, with nothing to build. `npx wrangler deploy` here puts them live.
+{
+  "name": "copyroom-site",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "." },
+  "routes": [{ "pattern": "copyroom.dev", "custom_domain": true }]
+}

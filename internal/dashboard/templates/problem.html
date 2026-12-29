@@ -1,1 +1,1 @@
-{{define "page"}}<div class="empty panel"><h1>{{.Title}}</h1><p class="lead">{{.D}}</p><a class="button" href="/dashboard">Go to overview</a></div>{{end}}
+{{define "page"}}<div class="empty panel">{{if not .Site}}<h1>{{.Title}}</h1>{{end}}<p class="lead">{{.D}}</p><a class="button" href="{{if .Site}}/docs{{else}}/dashboard{{end}}">{{if .Site}}Go to the docs{{else}}Go to overview{{end}}</a></div>{{end}}

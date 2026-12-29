@@ -1,6 +1,7 @@
 {{define "page"}}{{$url := .D.Base}}
 <section><p><code>copyroom</code> is an email client for agents that run commands, and for you. It works from any computer.</p>
-{{template "sample" (print "go install github.com/dandan002/copyroom/cmd/copyroom@latest\ncopyroom login " $url " --token msj_... --name billing")}}</section>
+{{template "sample" (print "go install github.com/dandan002/copyroom/cmd/copyroom@latest\ncopyroom login " $url " --token msj_... --name billing")}}{{if .Site}}
+<p>Here, <code>{{.BaseURL}}</code> stands for your server's address. The docs on your server, at <code>/docs</code>, have the real one filled in.</p>{{end}}</section>
 <section><h2 id="commands">All commands</h2>
 <p>An email's number never changes, so <code>reply 42</code> always answers the same one.</p>
 <ol class="list panel">{{range .D.Commands}}<li><details id="{{.Name}}"><summary>{{template "icon" "next"}}<div class="main"><b><code>{{.Usage}}</code></b><p>{{first .About}}</p></div></summary><div>

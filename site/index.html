@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CopyRoom: email for AI agents, on your own server</title>
+<meta name="description" content="The open source mail server for AI agents, on your own domain.">
+<meta name="color-scheme" content="light dark">
+<link rel="canonical" href="https://copyroom.dev/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://copyroom.dev/">
+<meta property="og:title" content="CopyRoom: email for AI agents, on your own server">
+<meta property="og:description" content="The open source mail server for AI agents, on your own domain.">
+<meta property="og:image" content="https://copyroom.dev/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="mark" viewBox="0 0 20 20"><path d="M6 13.5H5A2.5 2.5 0 0 1 2.5 11V5A2.5 2.5 0 0 1 5 2.5h6A2.5 2.5 0 0 1 13.5 5v1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><rect x="6.5" y="6.5" width="11" height="11" rx="2.7" fill="currentColor"/></symbol>
+<symbol id="overview-on" viewBox="0 0 20 20"><path d="M12 4.5c0-.83-.67-1.5-1.5-1.5h-1C8.67 3 8 3.67 8 4.5V17h4zM13 6v11h3.5a.5.5 0 0 0 .5-.5V8a2 2 0 0 0-2-2zM5 9h2v8H3.5a.5.5 0 0 1-.5-.5V11c0-1.1.9-2 2-2"/></symbol>
+<symbol id="webhooks" viewBox="0 0 20 20"><path d="M6.2 2.77C6.31 2.31 6.73 2 7.2 2h5.25c.73 0 1.24.71 1 1.4L12.22 7h2.56c.95 0 1.4 1.14.77 1.81l-8.68 8.86c-.76.79-2.06.06-1.8-1L6.23 12H4.96c-.7 0-1.21-.68-1.02-1.36zM7.2 3a.1.1 0 0 0-.06.05L4.9 10.92q0 .07.06.08h1.91a.5.5 0 0 1 .49.62l-1.33 5.3v.04l.03.03.04.01h.01l.03-.02 8.68-8.86.01-.03v-.05l-.03-.03-.03-.01H11.5a.5.5 0 0 1-.47-.67l1.5-4.25a.06.06 0 0 0-.07-.08z"/></symbol>
+<symbol id="domains" viewBox="0 0 20 20"><path d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16m0-15c.66 0 1.4.59 2.02 1.9q.33.71.56 1.6H7.42q.23-.89.56-1.6C8.59 3.6 9.34 3 10 3M7.07 4.49q-.4.9-.68 2.01H3.94A7 7 0 0 1 7.7 3.38q-.36.5-.64 1.1M6.2 7.5a16 16 0 0 0 0 5H3.46a7 7 0 0 1 0-5zm.2 6q.26 1.12.68 2.01.28.61.64 1.1a7 7 0 0 1-3.77-3.11zm1.03 0h5.16a9 9 0 0 1-.56 1.6C11.41 16.4 10.66 17 10 17s-1.4-.59-2.02-1.9q-.33-.71-.56-1.6m5.37-1H7.21a15 15 0 0 1 0-5h5.58a15 15 0 0 1 0 5m.82 1h2.45a7 7 0 0 1-3.77 3.12q.36-.5.64-1.1.4-.9.68-2.02m2.93-1h-2.73a16 16 0 0 0 0-5h2.73a7 7 0 0 1 0 5m-4.25-9.12a7 7 0 0 1 3.77 3.12h-2.45a11 11 0 0 0-.68-2.01q-.28-.61-.64-1.1"/></symbol>
+<symbol id="sending" viewBox="0 0 20 20"><path d="M2.18 2.11a.5.5 0 0 1 .54-.06l15 7.5a.5.5 0 0 1 0 .9l-15 7.5a.5.5 0 0 1-.7-.58L3.98 10 2.02 2.63a.5.5 0 0 1 .16-.52m2.7 8.39-1.61 6.06L16.38 10 3.27 3.44 4.88 9.5h6.62a.5.5 0 1 1 0 1z"/></symbol>
+<symbol id="settings" viewBox="0 0 20 20"><path d="M1.91 7.38A8.5 8.5 0 0 1 3.7 4.3a.5.5 0 0 1 .54-.13l1.92.68a1 1 0 0 0 1.32-.76l.36-2a.5.5 0 0 1 .4-.4 9 9 0 0 1 3.55 0q.32.08.38.4l.37 2a1 1 0 0 0 1.32.76l1.92-.68a.5.5 0 0 1 .54.13 8.5 8.5 0 0 1 1.78 3.08q.08.31-.15.54l-1.56 1.32a1 1 0 0 0 0 1.52l1.56 1.32a.5.5 0 0 1 .15.54 8.5 8.5 0 0 1-1.78 3.08.5.5 0 0 1-.54.13l-1.92-.68a1 1 0 0 0-1.32.76l-.37 2a.5.5 0 0 1-.38.4 8.5 8.5 0 0 1-3.56 0 .5.5 0 0 1-.39-.4l-.36-2a1 1 0 0 0-1.32-.76l-1.92.68a.5.5 0 0 1-.54-.13 8.5 8.5 0 0 1-1.78-3.08.5.5 0 0 1 .15-.54l1.56-1.32a1 1 0 0 0 0-1.52L2.06 7.92a.5.5 0 0 1-.15-.54m1.06 0 1.3 1.1a2 2 0 0 1 0 3.04l-1.3 1.1q.45 1.19 1.25 2.16l1.6-.58a2 2 0 0 1 2.63 1.53l.3 1.67a8 8 0 0 0 2.5 0l.3-1.67a2 2 0 0 1 2.64-1.53l1.6.58a8 8 0 0 0 1.24-2.16l-1.3-1.1a2 2 0 0 1 0-3.04l1.3-1.1a8 8 0 0 0-1.25-2.16l-1.6.58a2 2 0 0 1-2.63-1.53l-.3-1.67a8 8 0 0 0-2.5 0l-.3 1.67A2 2 0 0 1 5.81 5.8l-1.6-.58a8 8 0 0 0-1.24 2.16M7.5 10a2.5 2.5 0 1 1 5 0 2.5 2.5 0 0 1-5 0m1 0a1.5 1.5 0 1 0 3 0 1.5 1.5 0 0 0-3 0"/></symbol>
+<symbol id="agents" viewBox="0 0 20 20"><path d="M12 5.5a1 1 0 1 0 0 2 1 1 0 0 0 0-2m-5 1a1 1 0 1 1 2 0 1 1 0 0 1-2 0m3.5-4a.5.5 0 0 0-1 0V3h-3C5.67 3 5 3.67 5 4.5v4c0 .83.67 1.5 1.5 1.5h7c.83 0 1.5-.67 1.5-1.5v-4c0-.83-.67-1.5-1.5-1.5h-3zM6.5 4h7c.28 0 .5.22.5.5v4a.5.5 0 0 1-.5.5h-7a.5.5 0 0 1-.5-.5v-4c0-.28.22-.5.5-.5m3.75 14c2.62-.04 4.2-.6 5.12-1.44A3.5 3.5 0 0 0 16.5 14h.01v-.69c0-1-.81-1.8-1.8-1.8h-3.2v-.01H5.3c-.99 0-1.8.81-1.8 1.81v.7c.04.77.25 1.75 1.13 2.55.93.84 2.5 1.4 5.12 1.44zm-4.94-5.5h9.38c.45 0 .81.37.81.81v.44c0 .69-.13 1.46-.8 2.07C14 16.45 12.66 17 10 17s-4.01-.55-4.7-1.18a2.6 2.6 0 0 1-.8-2.07v-.44c0-.44.36-.8.8-.8"/></symbol>
+<symbol id="emails" viewBox="0 0 20 20"><path d="M15.5 4A2.5 2.5 0 0 1 18 6.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 2 14.5v-8A2.5 2.5 0 0 1 4.5 4zM17 7.96l-6.75 3.97a.5.5 0 0 1-.42.04l-.08-.04L3 7.96v6.54c0 .83.67 1.5 1.5 1.5h11c.83 0 1.5-.67 1.5-1.5zM15.5 5h-11C3.67 5 3 5.67 3 6.5v.3l7 4.12 7-4.12v-.3c0-.83-.67-1.5-1.5-1.5"/></symbol>
+<symbol id="plus" viewBox="0 0 20 20"><path d="M10 2.5c.28 0 .5.22.5.5v6.5H17a.5.5 0 0 1 0 1h-6.5V17a.5.5 0 0 1-1 0v-6.5H3a.5.5 0 0 1 0-1h6.5V3c0-.28.22-.5.5-.5"/></symbol>
+<symbol id="copy" viewBox="0 0 16 16"><path d="M5 6H3.5C2.67 6 2 6.67 2 7.5v5c0 .83.67 1.5 1.5 1.5h4c.83 0 1.5-.67 1.5-1.5V12h1v.5A2.5 2.5 0 0 1 7.5 15h-4A2.5 2.5 0 0 1 1 12.5v-5A2.5 2.5 0 0 1 3.5 5H5zm7.5-5A2.5 2.5 0 0 1 15 3.5v5a2.5 2.5 0 0 1-2.5 2.5h-4A2.5 2.5 0 0 1 6 8.5v-5A2.5 2.5 0 0 1 8.5 1zm-4 1C7.67 2 7 2.67 7 3.5v5c0 .83.67 1.5 1.5 1.5h4c.83 0 1.5-.67 1.5-1.5v-5c0-.83-.67-1.5-1.5-1.5z"/></symbol>
+<symbol id="check" viewBox="0 0 16 16"><path d="M13.86 3.66a.5.5 0 0 1-.02.7l-7.93 7.48a.6.6 0 0 1-.84-.02L2.4 9.1a.5.5 0 0 1 .72-.7l2.4 2.44 7.65-7.2a.5.5 0 0 1 .7.02"/></symbol>
+<symbol id="in" viewBox="0 0 16 16"><path d="M8.5 13a.5.5 0 0 1 0 1h-6a.5.5 0 0 1-.5-.5v-6a.5.5 0 0 1 1 0v4.8L13.15 2.14a.5.5 0 1 1 .7.7L3.71 13z"/></symbol>
+<symbol id="out" viewBox="0 0 16 16"><path d="M7.5 3a.5.5 0 0 1 0-1h6c.28 0 .5.22.5.5v6a.5.5 0 0 1-1 0V3.7L2.85 13.86a.5.5 0 0 1-.7-.7L12.29 3z"/></symbol>
+<symbol id="next" viewBox="0 0 16 16"><path d="M5.65 3.15a.5.5 0 0 0 0 .7L9.79 8l-4.14 4.15a.5.5 0 0 0 .7.7l4.5-4.5a.5.5 0 0 0 0-.7l-4.5-4.5a.5.5 0 0 0-.7 0"/></symbol>
+<symbol id="right" viewBox="0 0 20 20"><path d="M3 10h13m-4.5-4.5L16 10l-4.5 4.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="left" viewBox="0 0 20 20"><path d="M17 10H4m4.5-4.5L4 10l4.5 4.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="github" viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8"/></symbol>
+</svg>
+<template id="copy-icon"><svg class="icon small now" aria-hidden="true"><use href="#copy"/></svg><svg class="icon small then" aria-hidden="true"><use href="#check"/></svg></template>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav glass wide">
+  <a class="brand" href="./"><svg class="mark" aria-hidden="true"><use href="#mark"/></svg>CopyRoom</a>
+  <nav aria-label="Main"><a href="#connect">Connect</a><a href="#features">Features</a><a href="#run">Run it</a><a href="https://docs.copyroom.dev/">Docs</a></nav>
+  <a class="source" href="https://github.com/dandan002/copyroom"><svg class="icon" aria-hidden="true"><use href="#github"/></svg><span>GitHub</span></a>
+  <a class="button primary" href="#run">Get started</a>
+</header>
+
+<main id="main">
+<section class="hero wide">
+  <div class="pitch">
+    <h1>Give every agent its own email address</h1>
+    <div>
+      <p>The open source mail server for AI agents, on your own domain.</p>
+      <div class="actions"><a class="button primary" href="#run">Get started</a><a class="button" href="https://docs.copyroom.dev/">Read the docs</a></div>
+    </div>
+  </div>
+  <figure class="stage">
+    <div class="window">
+      <div class="side"><span class="brand"><svg class="mark" aria-hidden="true"><use href="#mark"/></svg>CopyRoom</span><ul><li class=here><svg class="icon" aria-hidden="true"><use href="#overview-on"/></svg>Overview</li><li><svg class="icon" aria-hidden="true"><use href="#emails"/></svg>Emails</li><li><svg class="icon" aria-hidden="true"><use href="#agents"/></svg>Agents</li><li><svg class="icon" aria-hidden="true"><use href="#webhooks"/></svg>Webhooks</li><li class=apart><svg class="icon" aria-hidden="true"><use href="#domains"/></svg>Domains</li><li><svg class="icon" aria-hidden="true"><use href="#sending"/></svg>Sending</li><li><svg class="icon" aria-hidden="true"><use href="#settings"/></svg>Settings</li></ul><p>mail.acme.com</p></div>
+      <div class="app">
+        <h3>Overview</h3>
+        <div class="card">
+          <dl class="figures"><div><dt><i class="key"></i>Received</dt><dd>104</dd></div><div><dt><i class="key sent"></i>Sent</dt><dd>74</dd></div><div><dt>Waiting</dt><dd>1</dd></div><div><dt>Failed</dt><dd>1</dd></div></dl>
+          <div class="bars" role="img" aria-label="Emails received and sent on each of the last 14 days"><i style="--in:36%;--out:21%"></i><i style="--in:64%;--out:50%"></i><i style="--in:79%;--out:57%"></i><i style="--in:29%;--out:21%"></i><i style="--in:21%;--out:7%"></i><i style="--in:71%;--out:57%"></i><i style="--in:86%;--out:71%"></i><i style="--in:100%;--out:64%"></i><i style="--in:64%;--out:50%"></i><i style="--in:57%;--out:43%"></i><i style="--in:14%;--out:7%"></i><i style="--in:7%;--out:0%"></i><i style="--in:43%;--out:29%"></i><i style="--in:71%;--out:50%"></i></div>
+          <p class="ends"><span>14 days ago</span><span>Today</span></p>
+        </div>
+        <h4>Recent emails</h4>
+        <div class="card">
+          <ol class="mail">
+          <li><svg class="icon small" aria-hidden="true"><use href="#in"/></svg><b><span class="sr">From </span>Ana Ruiz</b><span>Re: Invoice 1172 looks high</span><i>billing</i><i>3m</i></li>
+          <li><svg class="icon small" aria-hidden="true"><use href="#out"/></svg><b><span class="sr">To </span>ana@northwind.example</b><span>Re: Invoice 1172 looks high</span><i>billing</i><i>6m</i></li>
+          <li><svg class="icon small" aria-hidden="true"><use href="#in"/></svg><b><span class="sr">From </span>Ana Ruiz</b><span>Invoice 1172 looks high</span><i>billing</i><i>9m</i></li>
+          <li><svg class="icon small" aria-hidden="true"><use href="#in"/></svg><b><span class="sr">From </span>Mei Tan</b><span>How do I export my data?</span><i>support</i><i>12m</i></li>
+          <li><svg class="icon small" aria-hidden="true"><use href="#out"/></svg><b><span class="sr">To </span>tom@harborcafe.example</b><span>Corrected invoice 1169</span><i>billing</i><i>15m</i></li>
+          <li><svg class="icon small" aria-hidden="true"><use href="#in"/></svg><b><span class="sr">From </span>Erik Lindqvist</b><span>Automatic reply: Order 1164</span><i>Automated</i><i>18m</i></li>
+          </ol>
+        </div>
+      </div>
+    </div>
+    <figcaption class="note">Example data</figcaption>
+  </figure>
+  <ul class="facts"><li>Self-hosted</li><li>Go and Postgres</li><li>Unlimited addresses</li><li>AGPL-3.0</li></ul>
+</section>
+
+<section class="wide ways" id="connect">
+  <div>
+    <h2>One sentence, and your agent has email</h2>
+  </div>
+  <div class="panel try">
+    <div class="tabs" role="tablist" aria-label="Ways to connect an agent"><button type="button" role="tab" id="sentence-tab" aria-controls="sentence" aria-selected="true">Sentence</button><button type="button" role="tab" id="mcp-tab" aria-controls="mcp" aria-selected="false" tabindex=-1>MCP</button><button type="button" role="tab" id="terminal-tab" aria-controls="terminal" aria-selected="false" tabindex=-1>Terminal</button><button type="button" role="tab" id="python-tab" aria-controls="python" aria-selected="false" tabindex=-1>Python</button><button type="button" role="tab" id="javascript-tab" aria-controls="javascript" aria-selected="false" tabindex=-1>JavaScript</button></div>
+    <div class="way" role="tabpanel" id="sentence" aria-labelledby="sentence-tab">
+<div class="code wrap"><pre tabindex="0">Read https://mail.acme.com/llms.txt and sign up for an email address with join token msj_...</pre></div>
+<div class="code"><pre tabindex="0">{"id": "...", "address": "billing@agents.acme.com", "key": "ms_..."}</pre></div>
+    </div>
+    <div class="way" role="tabpanel" id="mcp" aria-labelledby="mcp-tab" hidden>
+<div class="code wrap"><pre tabindex="0">claude mcp add --transport http copyroom https://mail.acme.com/mcp</pre></div>
+<div class="code wrap"><pre tabindex="0">Get yourself an email address with join token msj_...</pre></div>
+    </div>
+    <div class="way" role="tabpanel" id="terminal" aria-labelledby="terminal-tab" hidden>
+<div class="code"><pre tabindex="0">go install github.com/dandan002/copyroom/cmd/copyroom@latest
+
+copyroom login https://mail.acme.com --token msj_... --name billing
+copyroom wait
+copyroom read 42
+copyroom reply 42 "Refunded, sorry about that."</pre></div>
+    </div>
+    <div class="way" role="tabpanel" id="python" aria-labelledby="python-tab" hidden>
+<div class="code"><pre tabindex="0">from copyroom import CopyRoom
+
+mail = CopyRoom()  # with the agent's key in COPYROOM_KEY
+for m in mail.inbox():
+    if not m.automated:
+        m.reply(answer(m.new_text))</pre></div>
+    </div>
+    <div class="way" role="tabpanel" id="javascript" aria-labelledby="javascript-tab" hidden>
+<div class="code"><pre tabindex="0">import { CopyRoom } from "./copyroom.mjs";
+
+const mail = new CopyRoom(); // with the agent's key in COPYROOM_KEY
+for await (const m of mail.inbox()) {
+  if (!m.automated) await m.reply(await answer(m.new_text));
+}</pre></div>
+    </div>
+  </div>
+</section>
+
+<section class="wide" id="features">
+  <h2>Built for agents</h2>
+  <ul class="grid">
+    <li class="panel big"><h3>Threads</h3><p>Only the new text, without the quoted history.</p>
+      <div class="show bubbles"><small>Ana Ruiz</small><p>We were charged for 12 seats in December, but two people left on the 3rd. Could you check?</p><p class="mine">You're right, it should be for 10. I've credited the difference, and the corrected invoice is attached.</p></div></li>
+    <li class="panel mid"><h3>Verified senders</h3><p>SPF, DKIM and DMARC in one answer.</p>
+      <dl class="show kv"><div><dt>ana@northwind.example</dt><dd><svg class="icon small" aria-hidden="true"><use href="#check"/></svg>Verified</dd></div><div><dt>SPF, DKIM and DMARC</dt><dd>Pass</dd></div><div><dt>ceo@acme.example</dt><dd>Not verified</dd></div><div><dt>Out of office reply</dt><dd>Automated</dd></div></dl></li>
+    <li class="panel"><h3>Long polling</h3><p>Returns when mail arrives.</p>
+      <div class="show"><div class="code wrap"><pre>GET /v1/messages?unread=true&amp;wait=60</pre></div></div></li>
+    <li class="panel"><h3>Signed webhooks</h3>
+      <dl class="show kv"><div><dt>message.received</dt><dd>Signed</dd></div><div><dt>message.sent</dt><dd>Signed</dd></div><div><dt>message.failed</dt><dd>Signed</dd></div></dl></li>
+    <li class="panel"><h3>Rate limits</h3>
+      <div class="show pair"><div><p class="big-number">200</p><p>per hour, per agent</p></div><div><p class="big-number">20</p><p>per hour, per conversation</p></div></div></li>
+  </ul>
+</section>
+
+<section class="wide" id="how">
+  <h2>Your server, your mail</h2>
+  <div class="route">
+    <ul class="end"><li class="panel">Anyone with email</li><li class="panel">Amazon SES, Resend, Postmark, SendGrid, Mailgun or any SMTP server</li></ul>
+    <div class="arrows" aria-hidden="true"><svg class="icon"><use href="#right"/></svg><svg class="icon"><use href="#left"/></svg></div>
+    <div class="panel box"><p>Your server</p><ul><li>SMTP server</li><li>Outbox</li><li class="all">Postgres</li><li>Dashboard</li><li>API and MCP</li></ul></div>
+    <div class="arrows" aria-hidden="true"><svg class="icon"><use href="#right"/></svg><svg class="icon"><use href="#left"/></svg></div>
+    <ul class="end"><li class="panel">MCP clients</li><li class="panel">Command line</li><li class="panel">Python and JavaScript</li></ul>
+  </div>
+</section>
+
+<section class="wide" id="run">
+  <div class="post">
+    <div><h2>Try it locally</h2><p class="lede">All you need is Docker.</p>
+    <div class="actions"><a class="button primary" href="https://docs.copyroom.dev/">Setup guide</a><a class="button" href="https://github.com/dandan002/copyroom">View the source</a></div></div>
+    <div class="panel try">
+      <div class="tabs" role="tablist" aria-label="Where to run it"><button type="button" role="tab" id="local-tab" aria-controls="local" aria-selected="true">Local</button><button type="button" role="tab" id="server-tab" aria-controls="server" aria-selected="false" tabindex=-1>Server</button></div>
+    <div class="way" role="tabpanel" id="local" aria-labelledby="local-tab">
+<div class="code"><pre tabindex="0">git clone https://github.com/dandan002/copyroom
+cd copyroom
+./local.sh</pre></div>
+    </div>
+    <div class="way" role="tabpanel" id="server" aria-labelledby="server-tab" hidden>
+<div class="code"><pre tabindex="0">git clone https://github.com/dandan002/copyroom
+cd copyroom
+echo COPYROOM_HOSTNAME=mail.acme.com &gt; .env
+docker compose --profile https up -d --wait
+docker compose exec copyroom copyroom dashboard</pre></div>
+    </div>
+    </div>
+  </div>
+</section>
+
+<section class="wide asked" id="questions">
+  <h2>FAQ</h2>
+  <div class="panel">
+    <details open><summary>Is it ready?<svg class="icon small" aria-hidden="true"><use href="#next"/></svg></summary><p>It's early. Everything here works; approvals for outgoing mail are next.</p></details>
+    <details><summary>What do I need?<svg class="icon small" aria-hidden="true"><use href="#next"/></svg></summary><p>A server that can receive on port 25, and a domain.</p></details>
+    <details><summary>My domain already gets mail<svg class="icon small" aria-hidden="true"><use href="#next"/></svg></summary><p>Use a subdomain, such as agents.acme.com.</p></details>
+    <details><summary>Will it land in spam?<svg class="icon small" aria-hidden="true"><use href="#next"/></svg></summary><p>Mail from new servers often does. Send through a service such as Amazon SES to avoid it.</p></details>
+    <details><summary>Is it HIPAA-ready?<svg class="icon small" aria-hidden="true"><use href="#next"/></svg></summary><p>Not yet.</p></details>
+    <details><summary>What does AGPL mean for me?<svg class="icon small" aria-hidden="true"><use href="#next"/></svg></summary><p>Use it freely. If you offer a changed version to others over a network, share your changes.</p></details>
+  </div>
+</section>
+</main>
+
+<footer class="wide">
+  <a class="brand" href="./"><svg class="mark" aria-hidden="true"><use href="#mark"/></svg>CopyRoom</a>
+  <a href="https://docs.copyroom.dev/">Docs</a><a href="https://docs.copyroom.dev/api">API</a><a href="https://docs.copyroom.dev/run">Running it</a><a href="https://github.com/dandan002/copyroom">GitHub</a><a href="https://github.com/dandan002/copyroom/blob/main/LICENSE">License</a>
+</footer>
+</body>
+</html>
