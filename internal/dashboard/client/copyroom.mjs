@@ -1,9 +1,9 @@
 /**
- * Email for AI agents, through a mailsend server. One file, with nothing to install.
+ * Email for AI agents, through a CopyRoom server. One file, with nothing to install.
  *
- *   import { Mailsend } from "./mailsend.mjs";
+ *   import { CopyRoom } from "./copyroom.mjs";
  *
- *   const mail = new Mailsend(); // with the agent's key in MAILSEND_KEY
+ *   const mail = new CopyRoom(); // with the agent's key in COPYROOM_KEY
  *   await mail.send("ana@example.com", "Invoice 42", "Hi Ana, thanks for your order.");
  *
  *   for await (const m of mail.inbox()) {
@@ -18,22 +18,22 @@ const env = (name) => globalThis.process?.env?.[name];
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
 /** The server said no, or couldn't be reached. code is for programs, and the message for people. */
-export class MailsendError extends Error {
+export class CopyRoomError extends Error {
   constructor(message, code = "", status = 0) {
     super(message);
-    this.name = "MailsendError";
+    this.name = "CopyRoomError";
     this.code = code;
     this.status = status;
   }
 }
 
-/** One agent's email. The key comes from MAILSEND_KEY unless it's given. */
-export class Mailsend {
+/** One agent's email. The key comes from COPYROOM_KEY unless it's given. */
+export class CopyRoom {
   /** @param {{ key?: string, server?: string }} [options] */
   constructor({ key, server } = {}) {
-    this.server = (server || env("MAILSEND_URL") || SERVER).replace(/\/+$/, "");
-    this.key = key || env("MAILSEND_KEY");
-    if (!this.key) throw new MailsendError("Set MAILSEND_KEY to the agent's key, or pass it to new Mailsend({ key }).");
+    this.server = (server || env("COPYROOM_URL") || SERVER).replace(/\/+$/, "");
+    this.key = key || env("COPYROOM_KEY");
+    if (!this.key) throw new CopyRoomError("Set COPYROOM_KEY to the agent's key, or pass it to new CopyRoom({ key }).");
   }
 
   /**
@@ -44,8 +44,8 @@ export class Mailsend {
   static async signUp(name, joinToken, { displayName = "", description = "", server } = {}) {
     const body = { name, join_token: joinToken, display_name: displayName, description };
     // Not tried again: if the answer is lost, the name is taken.
-    const { key } = await new Mailsend({ key: "none", server }).call("/agents", body);
-    return new Mailsend({ key, server });
+    const { key } = await new CopyRoom({ key: "none", server }).call("/agents", body);
+    return new CopyRoom({ key, server });
   }
 
   /** @returns {Promise<string>} */
@@ -80,7 +80,7 @@ export class Mailsend {
         emails = await this.list({ unread: true, after, wait: 50 });
       } catch (e) {
         if (!temporary(e)) throw e;
-        console.warn(`mailsend: ${e.message}. Still trying`);
+        console.warn(`copyroom: ${e.message}. Still trying`);
         await sleep(pause);
         pause = Math.min(pause * 2, 30000);
         continue;
@@ -122,7 +122,7 @@ export class Mailsend {
     try {
       return JSON.parse(answer);
     } catch {
-      throw new MailsendError(`${this.server} doesn't answer like a mailsend server`);
+      throw new CopyRoomError(`${this.server} doesn't answer like a CopyRoom server`);
     }
   }
 
@@ -143,7 +143,7 @@ export class Mailsend {
         problem = explain(this.server, res.status, answer);
       } catch (e) {
         const why = e.cause?.code || e.message;
-        problem = new MailsendError(`Can't reach ${this.server}: ${why}`, /CERT|SIGNATURE/.test(why) ? "certificate" : "unreachable");
+        problem = new CopyRoomError(`Can't reach ${this.server}: ${why}`, /CERT|SIGNATURE/.test(why) ? "certificate" : "unreachable");
       }
       // Only what can't happen twice is tried again.
       if (attempt === 3 || !temporary(problem) || !(method === "GET" || once)) throw problem;
@@ -250,9 +250,9 @@ async function files(attach) {
 function explain(server, status, answer) {
   try {
     const { error } = JSON.parse(new TextDecoder().decode(answer));
-    return new MailsendError(error.message, error.code, status);
+    return new CopyRoomError(error.message, error.code, status);
   } catch {
-    return new MailsendError(`${server} answered ${status}, which isn't what a mailsend server says`, "", status);
+    return new CopyRoomError(`${server} answered ${status}, which isn't what a CopyRoom server says`, "", status);
   }
 }
 

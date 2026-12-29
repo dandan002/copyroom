@@ -1,19 +1,19 @@
-# Everything on one machine, for trying mailsend out: no DNS, no relay account, no open ports. Started by ./local.sh.
+# Everything on one machine, for trying CopyRoom out: no DNS, no relay account, no open ports. Started by ./local.sh.
 #
 # Mailpit stands in for the internet. It shows whatever agents send at http://localhost:8025 and sends none of it out,
 # except that mail to other agents here is passed back in.
 services:
-  mailsend:
+  copyroom:
     environment:
-      MAILSEND_HOSTNAME: localhost
-      MAILSEND_BASE_URL: http://localhost:8080
-      MAILSEND_RELAY_HOST: mailpit
-      MAILSEND_RELAY_PORT: "1025"
-      MAILSEND_RELAY_USER: ""
-      MAILSEND_RELAY_PASS: ""
-      MAILSEND_RELAY_TLS: none
+      COPYROOM_HOSTNAME: localhost
+      COPYROOM_BASE_URL: http://localhost:8080
+      COPYROOM_RELAY_HOST: mailpit
+      COPYROOM_RELAY_PORT: "1025"
+      COPYROOM_RELAY_USER: ""
+      COPYROOM_RELAY_PASS: ""
+      COPYROOM_RELAY_TLS: none
       # Apps on this machine are at host.docker.internal.
-      MAILSEND_ALLOW_PRIVATE_WEBHOOKS: "true"
+      COPYROOM_ALLOW_PRIVATE_WEBHOOKS: "true"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports: !override
@@ -23,10 +23,10 @@ services:
     image: ghcr.io/axllent/mailpit:v1.35
     restart: unless-stopped
     environment:
-      MP_SMTP_RELAY_HOST: mailsend
+      MP_SMTP_RELAY_HOST: copyroom
       MP_SMTP_RELAY_PORT: "2525"
       MP_SMTP_RELAY_AUTH: none
-      MP_SMTP_RELAY_MATCHING: "@${MAILSEND_LOCAL_DOMAIN:-agents.example.com}$$"
+      MP_SMTP_RELAY_MATCHING: "@${COPYROOM_LOCAL_DOMAIN:-agents.example.com}$$"
       MP_DISABLE_VERSION_CHECK: "true"
     ports:
       - "127.0.0.1:8025:8025"

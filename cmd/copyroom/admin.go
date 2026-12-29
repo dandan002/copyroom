@@ -10,12 +10,12 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/dandan002/mailsend/internal/api"
-	"github.com/dandan002/mailsend/internal/config"
-	"github.com/dandan002/mailsend/internal/dns"
-	"github.com/dandan002/mailsend/internal/ops"
-	"github.com/dandan002/mailsend/internal/secret"
-	"github.com/dandan002/mailsend/internal/store"
+	"github.com/dandan002/copyroom/internal/api"
+	"github.com/dandan002/copyroom/internal/config"
+	"github.com/dandan002/copyroom/internal/dns"
+	"github.com/dandan002/copyroom/internal/ops"
+	"github.com/dandan002/copyroom/internal/secret"
+	"github.com/dandan002/copyroom/internal/store"
 )
 
 type admin struct {
@@ -83,12 +83,12 @@ func (a *admin) domainAdd(ctx context.Context, args []string) error {
 		printRecord(r)
 	}
 	if a.cfg.Hostname == "localhost" {
-		fmt.Print("MAILSEND_HOSTNAME isn't set, so the MX record above is wrong. Set it, then run mailsend domain check to see the right one.\n\n")
+		fmt.Print("COPYROOM_HOSTNAME isn't set, so the MX record above is wrong. Set it, then run copyroom domain check to see the right one.\n\n")
 	}
 	if a.relay.IsSES() {
 		fmt.Printf("Also verify %s as an identity in Amazon SES, or SES won't send for it.\n\n", d.Name)
 	}
-	fmt.Printf("The server looks for them every couple of minutes. To check now: mailsend domain check %s\n", d.Name)
+	fmt.Printf("The server looks for them every couple of minutes. To check now: copyroom domain check %s\n", d.Name)
 	return nil
 }
 
@@ -137,7 +137,7 @@ func (a *admin) domainCheck(ctx context.Context, args []string) error {
 	if err := a.store.MarkVerified(ctx, d.ID); err != nil {
 		return err
 	}
-	fmt.Printf("%s is verified. To let agents sign up: mailsend token create %s\n", d.Name, d.Name)
+	fmt.Printf("%s is verified. To let agents sign up: copyroom token create %s\n", d.Name, d.Name)
 	return nil
 }
 
@@ -308,7 +308,7 @@ func (a *admin) withAgent(ctx context.Context, address string, fn func(context.C
 func (a *admin) domain(ctx context.Context, name string) (store.Domain, error) {
 	d, err := a.store.Domain(ctx, a.org, name)
 	if errors.Is(err, store.ErrNotFound) {
-		return d, fmt.Errorf("%s hasn't been added; run: mailsend domain add %s", name, name)
+		return d, fmt.Errorf("%s hasn't been added; run: copyroom domain add %s", name, name)
 	}
 	return d, err
 }

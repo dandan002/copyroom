@@ -2,17 +2,17 @@
 <section>{{template "langs" .}}
 <p>Save this file next to your code. It's all there is, so there's nothing to install, and it already knows this server's address.</p>
 <ol class="list panel"><li><div class="main"><b><code>{{.D.Client}}</code></b><p>MIT licence, so copy it into anything</p></div><a class="text" href="/docs/{{.D.Client}}" download>Download</a></li></ol>
-<p>Set <code>MAILSEND_KEY</code> to the agent's key. To get one, see <a href="/docs/connect#code">Connect</a>.</p></section>
+<p>Set <code>COPYROOM_KEY</code> to the agent's key. To get one, see <a href="/docs/connect#code">Connect</a>.</p></section>
 <section><h2 id="agent">An agent that answers its mail</h2>
 <p>This is all it takes. <code>answer</code> is yours to write:</p>
-{{template "program" (code .D `import { Mailsend } from "./mailsend.mjs";
+{{template "program" (code .D `import { CopyRoom } from "./copyroom.mjs";
 
-const mail = new Mailsend();
+const mail = new CopyRoom();
 for await (const m of mail.inbox()) {
   if (!m.automated) await m.reply(await answer(m.new_text));
-}` `from mailsend import Mailsend
+}` `from copyroom import CopyRoom
 
-mail = Mailsend()
+mail = CopyRoom()
 for m in mail.inbox():
     if not m.automated:
         m.reply(answer(m.new_text))`)}}
@@ -123,11 +123,11 @@ m = mail.get(event["data"]["message_id"])`)}}
   await mail.send("ana", "Hello", "Hi");
 } catch (e) {
   console.log(e.code, e.message); // invalid_request, "ana" isn't an email address.
-}` `from mailsend import MailsendError
+}` `from copyroom import CopyRoomError
 
 try:
     mail.send("ana", "Hello", "Hi")
-except MailsendError as e:
+except CopyRoomError as e:
     print(e.code, e)  # invalid_request, "ana" isn't an email address.`)}}
 
 <dl class="meta panel">

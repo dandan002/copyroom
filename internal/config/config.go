@@ -1,4 +1,4 @@
-// Package config reads mailsend's settings from the environment.
+// Package config reads CopyRoom's settings from the environment.
 package config
 
 import (
@@ -29,7 +29,7 @@ type Config struct {
 	// SendsPerHour and SendsPerThreadHour stop a runaway agent, or two auto-repliers answering each other. 0 is no limit.
 	SendsPerHour       int
 	SendsPerThreadHour int
-	// AllowPrivateWebhooks lets webhooks use http and addresses on private networks, for apps running beside mailsend.
+	// AllowPrivateWebhooks lets webhooks use http and addresses on private networks, for apps running beside CopyRoom.
 	AllowPrivateWebhooks bool
 	// Proxy is the reverse proxy in front, as names, addresses or ranges with commas between. Only it is believed about
 	// who a request is from.
@@ -84,36 +84,48 @@ func (r Relay) SPFRecord(hostname string) string {
 	return "v=spf1 mx ~all"
 }
 
+// AcceptOldNames lets settings go by the names they had when this was called mailsend. The new name wins if both are set.
+func AcceptOldNames() {
+	for _, s := range os.Environ() {
+		name, value, _ := strings.Cut(s, "=")
+		if rest, old := strings.CutPrefix(name, "MAILSEND_"); old {
+			if _, set := os.LookupEnv("COPYROOM_" + rest); !set {
+				os.Setenv("COPYROOM_"+rest, value)
+			}
+		}
+	}
+}
+
 func FromEnv() (Config, error) {
 	c := Config{
-		DatabaseURL: os.Getenv("MAILSEND_DATABASE_URL"),
-		Hostname:    strings.ToLower(env("MAILSEND_HOSTNAME", "localhost")),
-		HTTPAddr:    env("MAILSEND_HTTP_ADDR", ":8080"),
-		SMTPAddr:    env("MAILSEND_SMTP_ADDR", ":2525"),
-		TLSCert:     os.Getenv("MAILSEND_TLS_CERT"),
-		TLSKey:      os.Getenv("MAILSEND_TLS_KEY"),
-		SecretKey:   os.Getenv("MAILSEND_SECRET_KEY"),
-		DataDir:     env("MAILSEND_DATA_DIR", "./data"),
-		Proxy:       os.Getenv("MAILSEND_PROXY"),
+		DatabaseURL: os.Getenv("COPYROOM_DATABASE_URL"),
+		Hostname:    strings.ToLower(env("COPYROOM_HOSTNAME", "localhost")),
+		HTTPAddr:    env("COPYROOM_HTTP_ADDR", ":8080"),
+		SMTPAddr:    env("COPYROOM_SMTP_ADDR", ":2525"),
+		TLSCert:     os.Getenv("COPYROOM_TLS_CERT"),
+		TLSKey:      os.Getenv("COPYROOM_TLS_KEY"),
+		SecretKey:   os.Getenv("COPYROOM_SECRET_KEY"),
+		DataDir:     env("COPYROOM_DATA_DIR", "./data"),
+		Proxy:       os.Getenv("COPYROOM_PROXY"),
 		Relay: Relay{
-			Host: os.Getenv("MAILSEND_RELAY_HOST"),
-			User: os.Getenv("MAILSEND_RELAY_USER"),
-			Pass: os.Getenv("MAILSEND_RELAY_PASS"),
-			TLS:  env("MAILSEND_RELAY_TLS", "starttls"),
-			SPF:  os.Getenv("MAILSEND_SPF"),
+			Host: os.Getenv("COPYROOM_RELAY_HOST"),
+			User: os.Getenv("COPYROOM_RELAY_USER"),
+			Pass: os.Getenv("COPYROOM_RELAY_PASS"),
+			TLS:  env("COPYROOM_RELAY_TLS", "starttls"),
+			SPF:  os.Getenv("COPYROOM_SPF"),
 		},
 	}
 	if c.DatabaseURL == "" {
-		return c, fmt.Errorf("MAILSEND_DATABASE_URL is not set")
+		return c, fmt.Errorf("COPYROOM_DATABASE_URL is not set")
 	}
-	c.BaseURL = strings.TrimRight(env("MAILSEND_BASE_URL", "https://"+c.Hostname), "/")
+	c.BaseURL = strings.TrimRight(env("COPYROOM_BASE_URL", "https://"+c.Hostname), "/")
 	for _, b := range []struct {
 		name, def string
 		to        *bool
 	}{
-		{"MAILSEND_ALLOW_PRIVATE_WEBHOOKS", "false", &c.AllowPrivateWebhooks},
-		{"MAILSEND_DASHBOARD", "true", &c.Dashboard},
-		{"MAILSEND_SEND_DIRECT", "false", &c.Relay.Direct},
+		{"COPYROOM_ALLOW_PRIVATE_WEBHOOKS", "false", &c.AllowPrivateWebhooks},
+		{"COPYROOM_DASHBOARD", "true", &c.Dashboard},
+		{"COPYROOM_SEND_DIRECT", "false", &c.Relay.Direct},
 	} {
 		v, err := strconv.ParseBool(env(b.name, b.def))
 		if err != nil {
@@ -122,15 +134,15 @@ func FromEnv() (Config, error) {
 		*b.to = v
 	}
 	if c.Relay.Direct && c.Relay.Host != "" {
-		return c, fmt.Errorf("MAILSEND_SEND_DIRECT sends without a service, so MAILSEND_RELAY_HOST can't be set too")
+		return c, fmt.Errorf("COPYROOM_SEND_DIRECT sends without a service, so COPYROOM_RELAY_HOST can't be set too")
 	}
 	if c.Relay.Direct && c.Hostname == "localhost" {
-		return c, fmt.Errorf("MAILSEND_SEND_DIRECT needs this server's public name in MAILSEND_HOSTNAME")
+		return c, fmt.Errorf("COPYROOM_SEND_DIRECT needs this server's public name in COPYROOM_HOSTNAME")
 	}
 	switch c.Relay.TLS {
 	case "starttls", "tls", "none":
 	default:
-		return c, fmt.Errorf("MAILSEND_RELAY_TLS must be starttls, tls or none, not %q", c.Relay.TLS)
+		return c, fmt.Errorf("COPYROOM_RELAY_TLS must be starttls, tls or none, not %q", c.Relay.TLS)
 	}
 	var maxMB int
 	for _, n := range []struct {
@@ -138,10 +150,10 @@ func FromEnv() (Config, error) {
 		def  int
 		to   *int
 	}{
-		{"MAILSEND_RELAY_PORT", 587, &c.Relay.Port},
-		{"MAILSEND_MAX_MESSAGE_MB", 25, &maxMB},
-		{"MAILSEND_SENDS_PER_HOUR", 200, &c.SendsPerHour},
-		{"MAILSEND_SENDS_PER_THREAD_HOUR", 20, &c.SendsPerThreadHour},
+		{"COPYROOM_RELAY_PORT", 587, &c.Relay.Port},
+		{"COPYROOM_MAX_MESSAGE_MB", 25, &maxMB},
+		{"COPYROOM_SENDS_PER_HOUR", 200, &c.SendsPerHour},
+		{"COPYROOM_SENDS_PER_THREAD_HOUR", 20, &c.SendsPerThreadHour},
 	} {
 		v, err := strconv.Atoi(env(n.name, strconv.Itoa(n.def)))
 		if err != nil || v < 0 {
@@ -150,7 +162,7 @@ func FromEnv() (Config, error) {
 		*n.to = v
 	}
 	if maxMB == 0 {
-		return c, fmt.Errorf("MAILSEND_MAX_MESSAGE_MB must be at least 1")
+		return c, fmt.Errorf("COPYROOM_MAX_MESSAGE_MB must be at least 1")
 	}
 	c.MaxMessageBytes = int64(maxMB) << 20
 	return c, nil

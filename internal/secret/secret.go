@@ -74,7 +74,7 @@ func LoadBox(keyB64, dataDir string) (*Box, error) {
 	if keyB64 != "" {
 		key, err := base64.StdEncoding.DecodeString(keyB64)
 		if err != nil {
-			return nil, fmt.Errorf("MAILSEND_SECRET_KEY is not base64: %w", err)
+			return nil, fmt.Errorf("COPYROOM_SECRET_KEY is not base64: %w", err)
 		}
 		return NewBox(key)
 	}

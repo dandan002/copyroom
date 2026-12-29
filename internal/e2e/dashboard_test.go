@@ -16,9 +16,9 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/dandan002/mailsend/internal/config"
-	"github.com/dandan002/mailsend/internal/ops"
-	"github.com/dandan002/mailsend/internal/store"
+	"github.com/dandan002/copyroom/internal/config"
+	"github.com/dandan002/copyroom/internal/ops"
+	"github.com/dandan002/copyroom/internal/store"
 )
 
 type browser struct {
@@ -96,7 +96,7 @@ func TestDashboardSignIn(t *testing.T) {
 	b := e.browser()
 	// With no password chosen, nobody can get in from outside, or choose one.
 	_, page := b.open("GET", "/dashboard", nil)
-	has(t, page, "mailsend dashboard")
+	has(t, page, "copyroom dashboard")
 	b.post("/dashboard/password", url.Values{"password": {"attacker's choice"}, "again": {"attacker's choice"}})
 	b.post("/dashboard/login", url.Values{"password": {""}})
 	if res, _ := b.open("GET", "/dashboard/emails", nil); res.Request.URL.Path != "/dashboard/login" {
@@ -308,7 +308,7 @@ func TestDashboardSetup(t *testing.T) {
 	// A record that's there but wrong isn't the same as one that's missing.
 	e.dns.set("mx:agents.b.example", "mx.google.example.")
 	e.dns.set("agents.b.example", "v=spf1 include:_spf.google.example ~all")
-	e.dns.set("_mailsend.agents.b.example", "something-else=1")
+	e.dns.set("_copyroom.agents.b.example", "something-else=1")
 	page = b.get(at + "/records")
 	has(t, page, "Different", "mx.google.example<", "Replacing it moves all", "_spf.google.example")
 	if strings.Contains(page, "something-else") {
@@ -398,13 +398,13 @@ func TestDashboardSteps(t *testing.T) {
 	e := start(t, func(c *config.Config) { c.Relay = config.Relay{} })
 	b := e.signedIn()
 	must(t, e.store.DeleteDomain(context.Background(), e.domain.OrgID, e.domain.ID))
-	has(t, b.get("/dashboard"), "Set up mailsend", `name="domain"`)
+	has(t, b.get("/dashboard"), "Set up CopyRoom", `name="domain"`)
 	// A mistake is put right where it was made, and nothing there refreshes into sending the form again.
 	res, page := b.post("/dashboard/domains", url.Values{"domain": {"not a domain"}, "from": {"setup"}})
 	if res.StatusCode != 400 || strings.Contains(page, "data-live") {
 		t.Errorf("%d", res.StatusCode)
 	}
-	has(t, page, "Set up mailsend", `value="not a domain"`, "isn&#39;t a domain name")
+	has(t, page, "Set up CopyRoom", `value="not a domain"`, "isn&#39;t a domain name")
 	res, page = b.post("/dashboard/domains", url.Values{"domain": {"agents.c.example"}, "from": {"setup"}})
 	if res.Request.URL.Path != "/dashboard" {
 		t.Errorf("the first domain led to %s", res.Request.URL)

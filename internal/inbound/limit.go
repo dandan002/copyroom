@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/dandan002/mailsend/internal/netaddr"
+	"github.com/dandan002/copyroom/internal/netaddr"
 )
 
 // limits are how much of the server's attention strangers can have.

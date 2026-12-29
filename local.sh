@@ -1,25 +1,25 @@
 #!/bin/sh
-# Runs mailsend on this machine only, with nothing to sign up for. See "Try it on your machine" in the README.
+# Runs CopyRoom on this machine only, with nothing to sign up for. See "Try it on your machine" in the README.
 set -eu
 cd "$(dirname "$0")"
 
-export MAILSEND_LOCAL_DOMAIN="${MAILSEND_LOCAL_DOMAIN:-agents.example.com}"
+export COPYROOM_LOCAL_DOMAIN="${COPYROOM_LOCAL_DOMAIN:-agents.example.com}"
 # Its own project name, so it never touches a real server's data.
-dc() { docker compose -p mailsend-local -f compose.yml -f compose.local.yml "$@"; }
-mailsend() { dc exec -T mailsend mailsend "$@"; }
+dc() { docker compose -p copyroom-local -f compose.yml -f compose.local.yml "$@"; }
+copyroom() { dc exec -T copyroom copyroom "$@"; }
 
 case "${1:-start}" in
 start)
 	dc up -d --build --wait
-	if ! mailsend domain list | grep -q "^$MAILSEND_LOCAL_DOMAIN "; then
-		mailsend domain add "$MAILSEND_LOCAL_DOMAIN" >/dev/null
+	if ! copyroom domain list | grep -q "^$COPYROOM_LOCAL_DOMAIN "; then
+		copyroom domain add "$COPYROOM_LOCAL_DOMAIN" >/dev/null
 	fi
-	mailsend domain check "$MAILSEND_LOCAL_DOMAIN" --skip-dns >/dev/null
-	link=$(mailsend dashboard | head -n 1)
-	token=$(mailsend token create "$MAILSEND_LOCAL_DOMAIN" --label local --expires 24h | head -n 1)
+	copyroom domain check "$COPYROOM_LOCAL_DOMAIN" --skip-dns >/dev/null
+	link=$(copyroom dashboard | head -n 1)
+	token=$(copyroom token create "$COPYROOM_LOCAL_DOMAIN" --label local --expires 24h | head -n 1)
 	cat <<END
 
-mailsend is running. Open its dashboard with this link, which works once:
+CopyRoom is running. Open its dashboard with this link, which works once:
 
   $link
 
@@ -29,13 +29,13 @@ Then tell an agent on this machine:
 
 Or, for one that uses MCP, such as Claude Code:
 
-  claude mcp add --transport http mailsend http://localhost:8080/mcp
+  claude mcp add --transport http copyroom http://localhost:8080/mcp
 
   Get yourself an email address with join token $token
 
 Email it, using the address it got:
 
-  ./local.sh mail <name>@$MAILSEND_LOCAL_DOMAIN "Hello" "What can you do?"
+  ./local.sh mail <name>@$COPYROOM_LOCAL_DOMAIN "Hello" "What can you do?"
 
 What it sends shows up at http://localhost:8025. Nothing leaves this machine.
 END
@@ -48,7 +48,7 @@ mail)
 	;;
 admin)
 	shift
-	mailsend "$@"
+	copyroom "$@"
 	;;
 stop)
 	dc down
@@ -58,7 +58,7 @@ reset)
 	dc down -v
 	;;
 *)
-	echo 'usage: ./local.sh [start | mail <to> <subject> <text> | admin <mailsend command> | stop | reset]' >&2
+	echo 'usage: ./local.sh [start | mail <to> <subject> <text> | admin <copyroom command> | stop | reset]' >&2
 	exit 2
 	;;
 esac

@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/dandan002/mailsend/internal/config"
-	"github.com/dandan002/mailsend/internal/store"
+	"github.com/dandan002/copyroom/internal/config"
+	"github.com/dandan002/copyroom/internal/store"
 )
 
 type fake struct {
@@ -16,12 +16,24 @@ type fake struct {
 func (f fake) LookupTXT(_ context.Context, n string) ([]string, error)     { return f.txt[n], nil }
 func (f fake) LookupMXHosts(_ context.Context, _ string) ([]string, error) { return f.mx, nil }
 
-func TestCheckAll(t *testing.T) {
+// Domains added before the name changed must go on being found by the records they were given.
+func TestOldName(t *testing.T) {
 	d := store.Domain{Name: "a.example", VerifyToken: "tok", DKIMSelector: "mailsend", DKIMPublic: "KEY=="}
+	f := fake{txt: map[string][]string{
+		"_mailsend.a.example":           {"mailsend-verify=tok"},
+		"mailsend._domainkey.a.example": {"v=DKIM1; k=rsa; p=KEY=="},
+	}}
+	if _, ok := CheckAll(context.Background(), f, d, "mail.a.example", config.Relay{}); !ok {
+		t.Error("not verified")
+	}
+}
+
+func TestCheckAll(t *testing.T) {
+	d := store.Domain{Name: "a.example", VerifyToken: "tok", DKIMSelector: "copyroom", DKIMPublic: "KEY=="}
 	relay := config.Relay{Host: "email-smtp.us-east-1.amazonaws.com"}
 	f := fake{txt: map[string][]string{
-		"_mailsend.a.example":           {"other", "mailsend-verify=tok"},
-		"mailsend._domainkey.a.example": {"v=DKIM1;k=rsa;  p=KEY=="},
+		"_copyroom.a.example":           {"other", "copyroom-verify=tok"},
+		"copyroom._domainkey.a.example": {"v=DKIM1;k=rsa;  p=KEY=="},
 		"a.example":                     {"v=spf1 include:_spf.google.com include:amazonses.com -all"},
 		"_dmarc.a.example":              {"v=DMARC1; p=reject"},
 	}, mx: []string{"MAIL.a.example."}}
@@ -41,12 +53,12 @@ func TestCheckAll(t *testing.T) {
 	if !ok || checks[2].OK || checks[3].OK {
 		t.Errorf("MX and SPF are missing, and only advice: %+v", checks)
 	}
-	f.txt["_mailsend.a.example"] = []string{"mailsend-verify=someone-else"}
+	f.txt["_copyroom.a.example"] = []string{"copyroom-verify=someone-else"}
 	if _, ok = CheckAll(context.Background(), f, d, "mail.a.example", relay); ok {
 		t.Error("verified with another's token")
 	}
-	f.txt["_mailsend.a.example"] = []string{"mailsend-verify=tok"}
-	f.txt["mailsend._domainkey.a.example"] = []string{"v=DKIM1; k=rsa; p=OLD"}
+	f.txt["_copyroom.a.example"] = []string{"copyroom-verify=tok"}
+	f.txt["copyroom._domainkey.a.example"] = []string{"v=DKIM1; k=rsa; p=OLD"}
 	if _, ok = CheckAll(context.Background(), f, d, "mail.a.example", relay); ok {
 		t.Error("verified with the wrong key")
 	}

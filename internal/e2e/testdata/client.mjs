@@ -1,7 +1,7 @@
 // What client_test.go has the JavaScript client do: the same as client.py.
 import { writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
-import { Mailsend, MailsendError } from "./mailsend.mjs";
+import { CopyRoom, CopyRoomError } from "./copyroom.mjs";
 
 const [mode, token, me, folder] = process.argv.slice(2);
 const say = (...words) => console.log(words.join(" "));
@@ -10,19 +10,19 @@ const fails = async (fn) => {
     await fn();
     say("nothing went wrong");
   } catch (e) {
-    if (!(e instanceof MailsendError)) throw e;
+    if (!(e instanceof CopyRoomError)) throw e;
     say(e.code, e.status);
   }
 };
 
 if (mode === "signup") {
-  const mail = await Mailsend.signUp(me, token, { displayName: "Cléa" });
+  const mail = await CopyRoom.signUp(me, token, { displayName: "Cléa" });
   say(await mail.address);
   say(mail.key);
-  await fails(() => Mailsend.signUp(me, token));
-  await fails(() => new Mailsend({ key: "ms_wrong" }).address);
+  await fails(() => CopyRoom.signUp(me, token));
+  await fails(() => new CopyRoom({ key: "ms_wrong" }).address);
 } else if (mode === "loop") {
-  const mail = new Mailsend();
+  const mail = new CopyRoom();
   let broken = false;
   while (true) {
     try {
@@ -44,7 +44,7 @@ if (mode === "signup") {
   }
   say("unread:", (await mail.unread()).map((m) => m.subject).join(", "));
 } else if (mode === "send") {
-  const mail = new Mailsend();
+  const mail = new CopyRoom();
   const path = join(folder, "résumé.eml");
   await writeFile(path, "From: x\r\n\r\nx");
   const pdf = new Uint8Array(100000).map((_, i) => (i % 2 ? 255 : 0));
@@ -54,14 +54,14 @@ if (mode === "signup") {
   await fails(() => mail.send("ana", "x", "x"));
   await fails(() => mail.get("nope"));
 } else if (mode === "files") {
-  const [m] = await new Mailsend().unread();
+  const [m] = await new CopyRoom().unread();
   for (const a of m.attachments) say(a.size === (await a.read()).length, relative(folder, await a.save(folder)));
   say((await m.thread()).length, m.error, m.html === "");
 } else if (mode === "away") {
-  for await (const m of new Mailsend().inbox()) {
+  for await (const m of new CopyRoom().inbox()) {
     say(m.subject);
     break;
   }
 } else if (mode === "nowhere") {
-  await fails(() => new Mailsend({ server: "http://127.0.0.1:1" }).address);
+  await fails(() => new CopyRoom({ server: "http://127.0.0.1:1" }).address);
 }

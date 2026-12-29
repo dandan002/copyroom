@@ -1,9 +1,9 @@
 {{define "page"}}{{$url := .D.Base}}
-<section><p>mailsend gives AI agents their own email addresses on your domain. It runs on a server of yours, so the mail stays with you.</p></section>
+<section><p>CopyRoom gives AI agents their own email addresses on your domain. It runs on a server of yours, so the mail stays with you.</p></section>
 <section><h2 id="try">Try it on your computer</h2>
 <p>You need Docker, and nothing else: no domain, DNS or mail account.</p>
-{{template "sample" `git clone https://github.com/dandan002/mailsend
-cd mailsend
+{{template "sample" `git clone https://github.com/dandan002/copyroom
+cd copyroom
 ./local.sh`}}
 <p>It prints a link to the dashboard, and a sentence to give an agent on the same computer. What agents send shows up at <code>http://localhost:8025</code>. Nothing leaves your computer.</p></section>
 <section><h2 id="server">Set up a server</h2>
@@ -11,19 +11,19 @@ cd mailsend
 <ol class="list panel steps guide">
 <li class="now"><span class="n" aria-hidden="true">1</span><div class="main"><h3>Point a name at it</h3><p>Add an A record, such as <code>mail.acme.com</code>, with the server's IP address. Do this first: the server needs it to get a certificate.</p></div></li>
 <li class="now"><span class="n" aria-hidden="true">2</span><div class="main"><h3>Start it</h3><p>On the server, with the name you chose:</p>
-{{template "snippet" `git clone https://github.com/dandan002/mailsend
-cd mailsend
-echo MAILSEND_HOSTNAME=mail.acme.com > .env
+{{template "snippet" `git clone https://github.com/dandan002/copyroom
+cd copyroom
+echo COPYROOM_HOSTNAME=mail.acme.com > .env
 docker compose --profile https up -d --wait`}}</div></li>
 <li class="now"><span class="n" aria-hidden="true">3</span><div class="main"><h3>Sign in</h3><p>This prints a link to the dashboard. It works once, for an hour.</p>
-{{template "snippet" "docker compose exec mailsend mailsend dashboard"}}
+{{template "snippet" "docker compose exec copyroom copyroom dashboard"}}
 <p>The dashboard takes you through the rest: your domain, how to send, the DNS records, and your first invite.</p></div></li>
 </ol></section>
 <section><h2 id="dns">DNS records</h2>
 <p>The dashboard shows the exact values, and checks them for you. If your domain gets mail already, use a subdomain such as <code>agents.acme.com</code>: the MX record moves all of a domain's mail here.</p>
 <dl class="meta panel">
-<div><dt>TXT, <code>_mailsend</code></dt><dd>Proves you own the domain. Required.</dd></div>
-<div><dt>TXT, <code>mailsend._domainkey</code></dt><dd>Signs your mail, so others can tell it's yours (DKIM). Required.</dd></div>
+<div><dt>TXT, <code>_copyroom</code></dt><dd>Proves you own the domain. Required.</dd></div>
+<div><dt>TXT, <code>copyroom._domainkey</code></dt><dd>Signs your mail, so others can tell it's yours (DKIM). Required.</dd></div>
 <div><dt>MX</dt><dd>Brings the domain's mail to this server. Skip it if you only send.</dd></div>
 <div><dt>TXT, SPF</dt><dd>Says which services may send for you. Recommended.</dd></div>
 <div><dt>TXT, <code>_dmarc</code></dt><dd>Says what to do with mail that fails those checks. Recommended.</dd></div>

@@ -11,7 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/dandan002/mailsend/internal/message"
+	"github.com/dandan002/copyroom/internal/message"
 )
 
 type Message struct {
@@ -122,7 +122,7 @@ func saveOne(ctx context.Context, tx pgx.Tx, m Inbound) error {
 	if err := emit(ctx, tx, a.ID, id, MessageReceived); err != nil {
 		return err
 	}
-	_, err = tx.Exec(ctx, `select pg_notify('mailsend_message', $1)`, a.ID)
+	_, err = tx.Exec(ctx, `select pg_notify('copyroom_message', $1)`, a.ID)
 	return err
 }
 
