@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/netip"
 	"strings"
+	"time"
 
 	"github.com/dandan002/copyroom/internal/config"
 	"github.com/dandan002/copyroom/internal/dns"
@@ -158,19 +159,24 @@ func address(ctx context.Context, web *http.Client, names Names, hostname, zone 
 	if ips, err := names.LookupHost(ctx, hostname); len(ips) > 0 || err != nil && !(errors.As(err, &e) && e.IsNotFound) {
 		return dns.Record{}, false
 	}
+	ip, ok := publicAddress(ctx, web)
+	return dns.Record{Type: "A", Name: hostname, Value: ip.String(), Why: "points the server's name at it"}, ok
+}
+
+// publicAddress is where the internet sees this server's requests come from, if it can be found out.
+func publicAddress(ctx context.Context, web *http.Client) (netip.Addr, bool) {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, "GET", whereAmI, nil)
 	if err != nil {
-		return dns.Record{}, false
+		return netip.Addr{}, false
 	}
 	res, err := web.Do(req)
 	if err != nil {
-		return dns.Record{}, false
+		return netip.Addr{}, false
 	}
 	defer res.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(res.Body, 100))
 	ip, err := netip.ParseAddr(strings.TrimSpace(string(raw)))
-	if err != nil || res.StatusCode != 200 || !ip.Is4() || !ip.IsGlobalUnicast() || ip.IsPrivate() {
-		return dns.Record{}, false
-	}
-	return dns.Record{Type: "A", Name: hostname, Value: ip.String(), Why: "points the server's name at it"}, true
+	return ip, err == nil && res.StatusCode == 200 && ip.Is4() && ip.IsGlobalUnicast() && !ip.IsPrivate()
 }

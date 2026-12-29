@@ -1,18 +1,28 @@
+# Docker keeps everything a container prints unless told not to, which fills a server's disk in time.
+x-logs: &logs
+  driver: json-file
+  options: { max-size: 10m, max-file: "5" }
+
 services:
   copyroom:
     build: .
     restart: unless-stopped
+    logging: *logs
+    # It finishes the mail it's in the middle of, for up to 20 seconds. Docker would stop it after 10.
+    stop_grace_period: 30s
     depends_on:
       db: { condition: service_healthy }
     env_file:
       - { path: .env, required: false }
     environment:
+      # Mail needs a name the internet can find, so there's no going without one.
+      COPYROOM_HOSTNAME: ${COPYROOM_HOSTNAME:-${MAILSEND_HOSTNAME:?COPYROOM_HOSTNAME is not set in .env. Run ./setup.sh to set this server up}}
       COPYROOM_DATABASE_URL: postgres://mailsend:${POSTGRES_PASSWORD:-mailsend}@db:5432/mailsend?sslmode=disable
       # Who to believe about where a request is from: the https service below.
       COPYROOM_PROXY: ${COPYROOM_PROXY:-https}
     ports:
       - "${COPYROOM_SMTP_PORT:-${MAILSEND_SMTP_PORT:-25}}:2525"
-      # The API, for this machine only. Start with --profile https to serve it to the internet.
+      # The API, for this machine only. The https service below serves it to the internet.
       - "127.0.0.1:${COPYROOM_HTTP_PORT:-${MAILSEND_HTTP_PORT:-8080}}:8080"
     volumes:
       - data:/data
@@ -20,6 +30,8 @@ services:
   db:
     image: postgres:16-alpine
     restart: unless-stopped
+    logging: *logs
+    stop_grace_period: 30s
     environment:
       # From when this was called mailsend. Databases made then can't be opened by another name.
       POSTGRES_USER: mailsend
@@ -32,13 +44,15 @@ services:
       interval: 2s
       retries: 30
 
-  # Gets a certificate for COPYROOM_HOSTNAME and serves the API over HTTPS.
+  # Gets a certificate for COPYROOM_HOSTNAME and serves the API over HTTPS. ./setup.sh turns it on, with
+  # COMPOSE_PROFILES=https in .env, unless another web server is there to do it.
   https:
     image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     profiles: [https]
     restart: unless-stopped
-    command: caddy reverse-proxy --from ${COPYROOM_HOSTNAME:-${MAILSEND_HOSTNAME:-localhost}} --to copyroom:8080
-    ports: ["80:80", "443:443"]
+    logging: *logs
+    command: caddy reverse-proxy --from ${COPYROOM_HOSTNAME:-${MAILSEND_HOSTNAME:-}} --to copyroom:8080
+    ports: ["80:80", "443:443", "443:443/udp"]
     volumes:
       - caddy:/data
 

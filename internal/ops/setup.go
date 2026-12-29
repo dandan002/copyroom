@@ -48,9 +48,8 @@ func Progress(ctx context.Context, st *store.Store, cfg config.Config, sending c
 	}
 
 	name := Step{ID: "name", Title: "Public name"}
-	if cfg.Hostname == "localhost" {
-		name.Now = "only this machine can reach it"
-		name.Do = "To get mail from the internet, run CopyRoom on a server with a public IP address and put COPYROOM_HOSTNAME=<name> in its .env. Agents here can send without it."
+	if cfg.Sandbox {
+		name.Done, name.Now = true, "not needed in the sandbox"
 	} else if ips, err := dns.LookupHost(ctx, cfg.Hostname); err != nil || len(ips) == 0 {
 		name.Now = cfg.Hostname + " doesn't point anywhere yet"
 		name.Do = "Add an A record for " + cfg.Hostname + " with this server's public IP address."
@@ -89,16 +88,15 @@ func Progress(ctx context.Context, st *store.Store, cfg config.Config, sending c
 		invite.Now = "invited, but not signed up yet"
 	}
 
-	send := Step{ID: "sending", Title: "Sending", Done: sending.Enabled(), Now: "not set up", Do: "copyroom sending set <service>"}
+	send := Step{ID: "sending", Title: "Sending", Done: sending.Enabled(), Now: "turned off", Do: "copyroom sending set direct"}
 	if send.Done {
 		send.Now = relay.ServiceName(sending)
+		if sending.Direct {
+			send.Now = "by this server itself"
+		}
 	}
 
 	s.Steps, s.Done = []Step{domain, name, send, records, invite}, true
-	if cfg.Hostname == "localhost" {
-		// The others come first: they're enough to send.
-		s.Steps = []Step{domain, send, records, invite, name}
-	}
 	for i := range s.Steps {
 		if s.Steps[i].Done {
 			s.Steps[i].Do = ""
@@ -120,18 +118,30 @@ func SetSending(ctx context.Context, sending *relay.Source, sender *outbound.Sen
 		}
 		return sending.Save(ctx, r)
 	}
-	problems := make([]error, len(outbound.DirectChecks))
-	var wg sync.WaitGroup
-	for i, step := range outbound.DirectChecks {
-		wg.Go(func() {
-			if p := sender.CheckDirect(ctx, dns, step.ID); p != nil {
-				problems[i] = errors.New(strings.TrimSpace(step.Title + ": " + p.Text + " " + p.Detail))
-			}
-		})
+	var problems []error
+	for _, s := range TryDirect(ctx, sender, dns) {
+		if !s.Done {
+			problems = append(problems, errors.New(s.Title+": "+s.Do))
+		}
 	}
-	wg.Wait()
 	if err := errors.Join(problems...); err != nil {
 		return fmt.Errorf("this server can't send mail itself yet:\n%w", err)
 	}
 	return sending.Save(ctx, r)
+}
+
+// TryDirect is whether this server is ready to deliver mail itself, and what to do if it isn't.
+func TryDirect(ctx context.Context, sender *outbound.Sender, dns outbound.Names) []Step {
+	steps := make([]Step, len(outbound.DirectChecks))
+	var wg sync.WaitGroup
+	for i, c := range outbound.DirectChecks {
+		wg.Go(func() {
+			steps[i] = Step{ID: c.ID, Title: c.Title, Done: true, Now: "fine"}
+			if p := sender.CheckDirect(ctx, dns, c.ID); p != nil {
+				steps[i].Done, steps[i].Now, steps[i].Do = false, "needs a change", strings.TrimSpace(p.Text+" "+p.Detail)
+			}
+		})
+	}
+	wg.Wait()
+	return steps
 }

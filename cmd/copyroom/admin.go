@@ -33,6 +33,8 @@ type admin struct {
 	verifyWithoutChecks bool
 	json                bool
 	anyway              bool
+	nameOnly            bool
+	wait                time.Duration
 	options             relay.Options
 }
 
@@ -46,6 +48,11 @@ func jsonFlag(a *admin, f *flag.FlagSet) { f.BoolVar(&a.json, "json", false, "")
 
 var commands = map[string]command{
 	"setup": {0, jsonFlag, (*admin).setup},
+	"check": {0, func(a *admin, f *flag.FlagSet) {
+		jsonFlag(a, f)
+		f.BoolVar(&a.nameOnly, "name", false, "")
+		f.DurationVar(&a.wait, "wait", 0, "")
+	}, (*admin).check},
 	"sending set": {1, func(a *admin, f *flag.FlagSet) {
 		f.StringVar(&a.options.Region, "region", "", "")
 		f.StringVar(&a.options.Host, "host", "", "")
@@ -54,8 +61,9 @@ var commands = map[string]command{
 		f.StringVar(&a.options.TLS, "tls", "", "")
 		f.BoolVar(&a.options.AWSSecret, "aws-secret", false, "")
 	}, (*admin).sendingSet},
-	"sending off": {0, nil, (*admin).sendingOff},
-	"dashboard":   {0, nil, (*admin).dashboard},
+	"sending check": {0, jsonFlag, (*admin).sendingCheck},
+	"sending off":   {0, nil, (*admin).sendingOff},
+	"dashboard":     {0, nil, (*admin).dashboard},
 	"domain add": {1, func(a *admin, f *flag.FlagSet) {
 		jsonFlag(a, f)
 		f.BoolVar(&a.anyway, "anyway", false, "")
@@ -136,9 +144,6 @@ func (a *admin) domainAdd(ctx context.Context, args []string) error {
 	for _, r := range dns.Records(d, a.cfg.Hostname, a.sending.Get()) {
 		printRecord(r)
 	}
-	if a.cfg.Hostname == "localhost" {
-		fmt.Print("COPYROOM_HOSTNAME isn't set, so there's no MX record: agents can send, but not get mail from the internet.\n\n")
-	}
 	if a.sending.Get().IsSES() {
 		fmt.Printf("Also verify %s as an identity in Amazon SES, or SES won't send for it.\n\n", d.Name)
 	}
@@ -187,10 +192,6 @@ func (a *admin) showAdded(ctx context.Context, d store.Domain) {
 		if link != "" {
 			a.Quiet("%s", link)
 		}
-	}
-	if a.cfg.Hostname == "localhost" {
-		a.Space()
-		a.Quiet("COPYROOM_HOSTNAME isn't set, so there's no MX record: agents can send, but not get mail from the internet.")
 	}
 	a.Space()
 	a.Text("%s", create)

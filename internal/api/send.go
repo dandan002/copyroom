@@ -181,7 +181,7 @@ type draft struct {
 func (a *API) queue(ctx context.Context, ag store.Agent, d draft) (store.Message, error) {
 	var none store.Message
 	if !a.relay().Enabled() {
-		return none, problem{http.StatusServiceUnavailable, "sending_off", "Sending isn't set up on this server, so it can only receive. Ask whoever runs it to set it up."}
+		return none, problem{http.StatusServiceUnavailable, "sending_off", "Sending is turned off on this server, so it can only receive. Ask whoever runs it to turn it on."}
 	}
 	total := 0
 	for _, l := range []*[]string{&d.to, &d.cc, &d.bcc} {

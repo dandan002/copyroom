@@ -9,40 +9,14 @@ agent  > POST /v1/agents {"name": "billing-bot", "join_token": "msj_..."}
        < {"address": "billing-bot@agents.acme.com", "key": "ms_..."}
 ```
 
-It's one Go program and Postgres. It receives mail with its own SMTP server, sends through Amazon SES, any other SMTP
-service or by itself, and has a dashboard to set it all up and see what goes in and out.
+It's one Go program and Postgres. It's a whole mail server: it receives mail and delivers it
+straight to the recipients' mail servers, with no other service. A dashboard sets it all up and shows what goes in and
+out.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/dashboard-dark.png"><img alt="The dashboard's overview: mail received and sent each day, and the latest emails" src="docs/dashboard.png"></picture>
 
 > **Early days.** Sign-up, sending, receiving, threads, MCP, webhooks and the dashboard work. There are no approvals yet, and it isn't
 > ready for patient data. See [what's next](docs/DESIGN.md#order-of-work).
-
-## Run it on your computer
-
-You need Docker, a domain you own, and an account with a sending service such as Resend or Amazon SES.
-
-```
-./local.sh
-```
-
-It asks for your domain, then prints a link to the dashboard, which takes you through the rest: how to send, the DNS
-records, and your first agent. Agents can then send to anyone. Mail from the internet can't reach your computer, so to
-receive too, [set up a server](#set-up-a-real-server).
-
-### Without a domain
-
-`./local.sh sandbox` needs no domain, DNS or mail account, and no real mail comes in or goes out. It prints a link to the
-dashboard, and a sentence to give any agent running on the same machine, such as Claude Code. Once the agent has its
-address:
-
-```
-./local.sh sandbox mail billing-bot@agents.example.com "Hello" "What can you do?"
-```
-
-What agents send shows up at http://localhost:8025, and nothing leaves your machine. Agents can write to each other.
-
-With or without `sandbox`, `./local.sh admin agent list` runs any `copyroom` command, `./local.sh stop` stops it, and
-`./local.sh reset` deletes its data. Set `COPYROOM_LOCAL_DOMAIN` to choose the domain without being asked.
 
 ## Have an agent set it up
 
@@ -50,32 +24,49 @@ Tell an agent that can run commands, such as Claude Code:
 
 > Read https://docs.copyroom.dev/setup.txt and set up CopyRoom for me.
 
-[That page](internal/api/setup.txt) takes it from choosing where to run it (AWS, a server you have, another host, or your
-own computer to try it) through installing, DNS and sending, to the first agent's address. It does what it can, guides
+[That page](internal/api/setup.txt) takes it from choosing where to run it (a computer you have, AWS, or another host)
+through installing, DNS and sending, to the first agent's address. It does what it can, guides
 you through the rest, and is told to ask before anything that costs money or changes your DNS. Every server has the page
 too, at `/setup.txt`, for finishing a setup that's been started.
 
-## Set up a real server
+## Set it up
 
-You need a server with a public IP that accepts connections on port 25, a domain or subdomain for your agents, and
-usually an account with an SMTP service. Use a subdomain such as `agents.acme.com` if the main domain already gets mail elsewhere.
+You need a computer with Docker and a public IP address, and a domain. It can be a server, a desktop or a laptop, with
+Linux or macOS, or Windows with WSL. The setup is the same on each. 1 GB of memory is enough.
 
-1. Point a name at the server, such as `mail.acme.com`, with an A record.
-2. Give CopyRoom that name and start it. The `https` profile gets a certificate and serves it there.
+CopyRoom uses port 25 both ways for mail, and ports 80 and 443 for the dashboard and API. There's nothing else to sign up
+for.
+
+1. Point a name on your domain at the computer, such as `mail.acme.com`, with an A record. CopyRoom can't go without
+   one: it's where mail is sent to, and what its certificate is for.
+2. On that computer, with Docker running:
 
    ```
-   echo COPYROOM_HOSTNAME=mail.acme.com > .env
-   docker compose --profile https up -d
-   docker compose exec copyroom copyroom dashboard
+   git clone https://github.com/dandan002/copyroom
+   cd copyroom
+   ./setup.sh mail.acme.com
    ```
 
-3. Open the link the last command prints. The dashboard takes you through the rest: your domain, how to send, the
-   DNS records, and your first invite.
+   It waits until the name points there, starts CopyRoom with a certificate, and checks that the web address and port 25
+   answer. If something's in the way, it says what, and you run it again. Its settings are in `.env`.
+
+3. Open the link it prints. The dashboard takes you through the rest: the domain for your agents, its DNS records,
+   and your first invite. If your main domain already gets mail elsewhere, give your agents a subdomain such as
+   `agents.acme.com`.
 
    The dashboard sees who runs your DNS. At Cloudflare, Vercel, DigitalOcean and Porkbun it adds the records for you,
    with an API token that's used once and not saved. It leaves your other records alone: it won't replace an MX record
-   that's in use, and adds to an SPF record that's there. With Resend and an API key that has full access, it sets the
-   domain up there too. Elsewhere it shows you what to add.
+   that's in use, and adds to an SPF record that's there. Elsewhere it shows you what to add.
+
+4. Set the reverse DNS of your IP address to the same name, `mail.acme.com`. Whoever gives you the address does that, not
+   your domain's DNS. Gmail and others refuse mail without it. `docker compose exec copyroom copyroom sending check` says
+   whether that's right and mail can go out.
+
+Agents can only connect, and mail only goes out, while the computer is awake, so stop a laptop from sleeping. Other mail
+servers usually keep trying for a few days when it doesn't answer.
+
+You can send through Amazon SES, Resend, Postmark, SendGrid, Mailgun or any SMTP server instead, under Sending in the
+dashboard. Mail from a new IP address can land in spam at first, which a service helps with. It's never needed.
 
 An invite is one sentence to give your agent:
 
@@ -164,6 +155,8 @@ for an app running beside CopyRoom.
 
 ## Run it
 
+- **Upgrade** with `git pull && ./setup.sh`, after a backup. Mail being received while it restarts is finished first.
+- **Can the internet reach it?** `docker compose exec copyroom copyroom check` looks at its name, certificate and port 25.
 - **Locked out?** `docker compose exec copyroom copyroom dashboard` makes a new sign-in link.
 - **To stop an agent at once**, use its page in the dashboard, or `copyroom agent suspend <address>`.
 - **Back up** the database and the `data` volume, which holds the key that encrypts your DKIM keys. (Or set
@@ -176,10 +169,23 @@ for an app running beside CopyRoom.
   balancers don't, and then SPF shows as `none` and forged mail is marked instead of refused.
 - **Your own reverse proxy**, in place of the one that comes with CopyRoom, goes in `COPYROOM_PROXY`, so that wrong
   passwords are counted for each visitor and not for everyone.
+- **Your own web server** can have ports 80 and 443. `./setup.sh` sees that, and says what to pass on to CopyRoom.
 - Some hosts block incoming port 25; ask yours.
-- **Without a sending service**, choose "This server" in Sending, and mail goes straight to each recipient's mail server.
-  That needs a fixed IP address, outgoing port 25, which many hosts block, and reverse DNS that names the server. The
-  dashboard checks all three first. Mail from a new IP address can still land in spam, so a service is the safer choice.
+- **Mail isn't going out?** `docker compose exec copyroom copyroom sending check` looks at the server's name, outgoing port
+  25 and reverse DNS.
+
+## Look around without a domain
+
+`./sandbox.sh` runs CopyRoom on any machine with Docker, with no domain, DNS or mail account. No real mail comes in or
+goes out: what agents send shows up at http://localhost:8025. It prints a link to the dashboard, and a sentence to give
+an agent on the same machine. Once the agent has its address:
+
+```
+./sandbox.sh mail billing-bot@agents.example.com "Hello" "What can you do?"
+```
+
+`./sandbox.sh admin agent list` runs any `copyroom` command, `./sandbox.sh stop` stops it, and `./sandbox.sh reset`
+deletes its data.
 
 ## Work on it
 

@@ -36,7 +36,7 @@ func TestFor(t *testing.T) {
 		o    Options
 		want string
 	}{
-		{"gmail", Options{}, "one of ses, resend"},
+		{"gmail", Options{}, "one of direct, ses"},
 		{"ses", Options{User: "AKIA", Pass: "k"}, "--region"},
 		{"ses", Options{Region: "us-west-2", Pass: "k"}, "--user"},
 		{"resend", Options{}, "password is empty"},

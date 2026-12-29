@@ -36,7 +36,10 @@ func TestSetupProgress(t *testing.T) {
 		}
 	}
 	e.dns.set("a:mail.b.example", "203.0.113.9")
-	domain, sending, agent := "domain: copyroom domain add <domain>", "sending: copyroom sending set <service>", "agent: copyroom token create agents.b.example --uses 1 --expires 24h"
+	domain, sending, agent := "domain: copyroom domain add <domain>", "sending: copyroom sending set direct", "agent: copyroom token create agents.b.example --uses 1 --expires 24h"
+	// A new server sends by itself, until that's turned off.
+	is(domain, "dns: copyroom domain connect <domain>", "agent: copyroom token create <domain> --uses 1 --expires 24h")
+	must(t, e.sending.Save(ctx, config.Relay{}))
 	is(domain, sending, "dns: copyroom domain connect <domain>", "agent: copyroom token create <domain> --uses 1 --expires 24h")
 
 	d, err := ops.AddDomain(ctx, e.store, e.box, org, "agents.b.example")

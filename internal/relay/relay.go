@@ -26,13 +26,14 @@ type Source struct {
 	saved atomic.Pointer[config.Relay]
 }
 
-func New(ctx context.Context, env config.Relay, st *store.Store, box *secret.Box) (*Source, error) {
+// New reads the settings. The sandbox never sends real mail, so there it's nothing unless it's set.
+func New(ctx context.Context, env config.Relay, sandbox bool, st *store.Store, box *secret.Box) (*Source, error) {
 	s := &Source{env: env, store: st, box: box}
-	s.saved.Store(&config.Relay{})
+	s.saved.Store(&config.Relay{Direct: !sandbox})
 	return s, s.load(ctx)
 }
 
-// Get is the settings in use, which may be none.
+// Get is the settings in use. Until someone chooses otherwise, the server delivers mail itself.
 func (s *Source) Get() config.Relay {
 	if s.env.Enabled() {
 		return s.env

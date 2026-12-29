@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -107,9 +108,8 @@ func (a *admin) sendingSet(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	sender := outbound.New(a.cfg.Hostname, outbound.Direct{Self: a.cfg.SMTPAddr}, a.sending.Get, a.store, slog.New(slog.DiscardHandler))
 	done := a.Wait("Testing the connection to " + through(r))
-	err = ops.SetSending(ctx, a.sending, sender, &dns.Net{}, a.cfg.Hostname, r)
+	err = ops.SetSending(ctx, a.sending, a.sender(), &dns.Net{}, a.cfg.Hostname, r)
 	done()
 	if err != nil {
 		return err
@@ -133,6 +133,31 @@ func (a *admin) sendingSet(ctx context.Context, args []string) error {
 	}
 	fmt.Println("The SPF record can differ from before. To see it: copyroom domain check <domain>")
 	return nil
+}
+
+// sendingCheck is whether mail can go out the way it's set up to.
+func (a *admin) sendingCheck(ctx context.Context, _ []string) error {
+	r := a.sending.Get()
+	if !r.Enabled() {
+		return errors.New("sending is off. To have this server send: copyroom sending set direct")
+	}
+	stop := a.Wait("Checking")
+	var steps []ops.Step
+	if r.Direct {
+		steps = ops.TryDirect(ctx, a.sender(), &dns.Net{})
+	} else {
+		s := ops.Step{ID: "service", Title: through(r), Done: true, Now: "connects"}
+		if err := outbound.Check(ctx, a.cfg.Hostname, r); err != nil {
+			s.Done, s.Now, s.Do = false, "doesn't connect", outbound.Explain(err)+" "+err.Error()
+		}
+		steps = []ops.Step{s}
+	}
+	stop()
+	return a.checked(steps, "some mail won't go out, or will be refused, until that's fixed")
+}
+
+func (a *admin) sender() *outbound.Sender {
+	return outbound.New(a.cfg.Hostname, outbound.Direct{Self: a.cfg.SMTPAddr}, a.sending.Get, a.store, slog.New(slog.DiscardHandler))
 }
 
 func (a *admin) sendingOff(ctx context.Context, _ []string) error {

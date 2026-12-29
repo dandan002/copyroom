@@ -59,12 +59,20 @@ func (d *Dashboard) overviewPage(w http.ResponseWriter, r *http.Request, status 
 	}
 	steps := []step{
 		{ID: "domain", Title: "Add a domain", Text: "Already get mail there? Use a subdomain.", Done: t.Domains > 0},
-		{ID: "sending", Title: "Set up sending", Text: "Amazon SES, any SMTP service, or this server itself.", Done: d.sending.Get().Enabled()},
 		{ID: "dns", Title: "Add the DNS records", Text: also, Done: t.Verified > 0},
 		{ID: "invite", Title: "Invite an agent", Done: t.Agents > 0},
 	}
 	if t.Tokens > 0 {
-		steps[3].Text, steps[3].Waiting = "Invite created. Waiting for an agent to use it.", true
+		steps[2].Text, steps[2].Waiting = "Invite created. Waiting for an agent to use it.", true
+	}
+	if len(domains) > 0 && t.Verified == 0 {
+		if zone, h, ok := d.hostOf(ctx, domains[0].Name); ok {
+			steps[1].Text, steps[1].Auto = strings.TrimSpace("CopyRoom can add them for you: "+zone+" is at "+h.Name+". "+also), true
+		}
+	}
+	// The server sends mail itself unless that's been turned off.
+	if !d.sending.Get().Enabled() {
+		steps = slices.Insert(steps, 1, step{ID: "sending", Title: "Turn on sending", Text: "From this server, or through a service."})
 	}
 	finished := true
 	for i := range steps {
@@ -73,12 +81,7 @@ func (d *Dashboard) overviewPage(w http.ResponseWriter, r *http.Request, status 
 			steps[i].Now, finished = true, false
 		}
 	}
-	if len(domains) > 0 && t.Verified == 0 {
-		if zone, h, ok := d.hostOf(ctx, domains[0].Name); ok {
-			steps[2].Text, steps[2].Auto = strings.TrimSpace("CopyRoom can add them for you: "+zone+" is at "+h.Name+". "+also), true
-		}
-	}
-	data := map[string]any{"Steps": steps, "Finished": finished, "Totals": t, "Domains": domains, "Entry": entryOf(typed, problem), "Localhost": d.cfg.Hostname == "localhost"}
+	data := map[string]any{"Steps": steps, "Finished": finished, "Totals": t, "Domains": domains, "Entry": entryOf(typed, problem)}
 	if len(domains) > 0 {
 		data["Domain"] = domains[0]
 	}
@@ -309,7 +312,7 @@ func (d *Dashboard) domainData(dom store.Domain, rs []record, checked bool, zone
 	}
 	return map[string]any{
 		"Domain": dom, "Records": rs, "Checked": checked, "Missing": missing, "Zone": zone, "Provider": provider, "ProviderLink": link, "Addresses": addresses,
-		"Agents": agents, "SettingUp": settingUp, "Sending": d.sending.Get().Enabled(), "Service": serviceFor(d.sending.Get()), "SES": d.sending.Get().IsSES(), "Region": relay.SESRegion(d.sending.Get().Host), "Localhost": d.cfg.Hostname == "localhost", "CanRegister": relay.CanRegister(d.sending.Get()), "Local": d.cfg.Hostname == "localhost" && dom.VerifiedAt != nil,
+		"Agents": agents, "SettingUp": settingUp, "Sending": d.sending.Get().Enabled(), "Service": serviceFor(d.sending.Get()), "SES": d.sending.Get().IsSES(), "Region": relay.SESRegion(d.sending.Get().Host), "CanRegister": relay.CanRegister(d.sending.Get()), "Sandbox": d.cfg.Sandbox,
 	}
 }
 

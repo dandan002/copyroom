@@ -20,6 +20,11 @@ var serverHelp = []struct {
 }{
 	{"On the server", []use{
 		{"setup", "show what's set up and what to do next", [][2]string{{"--json", "for a program"}}},
+		{"check", "see whether the internet can reach this server: its name, https and mail", [][2]string{
+			{"--name", "only whether its name points here"},
+			{"--wait <time>", "keep looking until it can, or for this long, such as 10m"},
+			{"--json", "for a program"},
+		}},
 		{"dashboard", "make a link that signs you in to the dashboard, once", nil},
 		{"serve", "run the server", nil},
 	}},
@@ -31,7 +36,8 @@ var serverHelp = []struct {
 		{"domain catch-all <domain> <name>", "send unclaimed addresses to one agent (\"none\" to stop)", nil},
 	}},
 	{"Sending", []use{
-		{"sending set <service>", "send through ses, resend, postmark, sendgrid, mailgun, other or direct, once a test connection works", [][2]string{
+		{"sending check", "see whether mail can go out, and what to fix if it can't", [][2]string{{"--json", "for a program"}}},
+		{"sending set <service>", "send through ses, resend, postmark, sendgrid, mailgun or other, or direct for this server itself, once a test works", [][2]string{
 			{"", "The password is asked for, or read from standard input"},
 			{"--user <name>", "the username, if the service has one"},
 			{"--region <region>", "for ses, such as us-east-1"},

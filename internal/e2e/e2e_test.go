@@ -285,7 +285,7 @@ func start(t *testing.T, change func(*config.Config)) *env {
 		change(&cfg)
 	}
 	e.relayPort = relayL.Addr().(*net.TCPAddr).Port
-	sending, err := relay.New(ctx, cfg.Relay, st, box)
+	sending, err := relay.New(ctx, cfg.Relay, cfg.Sandbox, st, box)
 	must(t, err)
 	e.sending = sending
 	inL := listen(t)

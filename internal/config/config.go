@@ -3,7 +3,11 @@ package config
 
 import (
 	"fmt"
+	"net/netip"
+	"net/url"
 	"os"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -43,6 +47,8 @@ type Config struct {
 	Proxy string
 	// Dashboard is whether to serve the web pages for whoever runs the server.
 	Dashboard bool
+	// Sandbox is for looking around on one machine. Only it runs without a public name, and no real mail comes or goes.
+	Sandbox bool
 }
 
 // Relay is how mail goes out: through an SMTP service, or straight to each recipient's mail server.
@@ -103,10 +109,34 @@ func AcceptOldNames() {
 	}
 }
 
+var label = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
+
+// Endings that nobody on the internet can look up, and the names examples use.
+var notPublic = []string{"localhost", "local", "localdomain", "internal", "intranet", "lan", "home", "corp", "home.arpa", "test", "invalid", "example", "example.com", "example.net", "example.org"}
+
+// PublicName is what's wrong with a name for a server that the internet has to find, or nil.
+func PublicName(name string) error {
+	const like = "This server's own domain name is needed, such as mail.acme.com"
+	if name == "" {
+		return fmt.Errorf("COPYROOM_HOSTNAME is not set. %s", like)
+	}
+	if _, err := netip.ParseAddr(name); err == nil {
+		return fmt.Errorf("COPYROOM_HOSTNAME can't be an IP address, because mail is only sent to names. %s", like)
+	}
+	if slices.ContainsFunc(notPublic, func(end string) bool { return name == end || strings.HasSuffix(name, "."+end) }) {
+		return fmt.Errorf("COPYROOM_HOSTNAME is %s, which nobody else can reach. %s", name, like)
+	}
+	labels := strings.Split(name, ".")
+	if len(labels) < 2 || len(name) > 253 || slices.ContainsFunc(labels, func(l string) bool { return !label.MatchString(l) }) {
+		return fmt.Errorf("COPYROOM_HOSTNAME is %q, which isn't a domain name. %s", name, like)
+	}
+	return nil
+}
+
 func FromEnv() (Config, error) {
 	c := Config{
 		DatabaseURL: os.Getenv("COPYROOM_DATABASE_URL"),
-		Hostname:    strings.ToLower(env("COPYROOM_HOSTNAME", "localhost")),
+		Hostname:    strings.TrimSuffix(strings.ToLower(env("COPYROOM_HOSTNAME", "")), "."),
 		HTTPAddr:    env("COPYROOM_HTTP_ADDR", ":8080"),
 		SMTPAddr:    env("COPYROOM_SMTP_ADDR", ":2525"),
 		TLSCert:     os.Getenv("COPYROOM_TLS_CERT"),
@@ -125,7 +155,6 @@ func FromEnv() (Config, error) {
 	if c.DatabaseURL == "" {
 		return c, fmt.Errorf("COPYROOM_DATABASE_URL is not set")
 	}
-	c.BaseURL = strings.TrimRight(env("COPYROOM_BASE_URL", "https://"+c.Hostname), "/")
 	for _, b := range []struct {
 		name, def string
 		to        *bool
@@ -133,6 +162,7 @@ func FromEnv() (Config, error) {
 		{"COPYROOM_ALLOW_PRIVATE_WEBHOOKS", "false", &c.AllowPrivateWebhooks},
 		{"COPYROOM_DASHBOARD", "true", &c.Dashboard},
 		{"COPYROOM_SEND_DIRECT", "false", &c.Relay.Direct},
+		{"COPYROOM_SANDBOX", "false", &c.Sandbox},
 	} {
 		v, err := strconv.ParseBool(env(b.name, b.def))
 		if err != nil {
@@ -143,8 +173,19 @@ func FromEnv() (Config, error) {
 	if c.Relay.Direct && c.Relay.Host != "" {
 		return c, fmt.Errorf("COPYROOM_SEND_DIRECT sends without a service, so COPYROOM_RELAY_HOST can't be set too")
 	}
-	if c.Relay.Direct && c.Hostname == "localhost" {
-		return c, fmt.Errorf("COPYROOM_SEND_DIRECT needs this server's public name in COPYROOM_HOSTNAME")
+	if c.Relay.Direct && c.Sandbox {
+		return c, fmt.Errorf("COPYROOM_SEND_DIRECT sends real mail, which the sandbox doesn't")
+	}
+	if c.Sandbox {
+		c.Hostname = "localhost"
+	} else if err := PublicName(c.Hostname); err != nil {
+		return c, err
+	}
+	c.BaseURL = strings.TrimRight(env("COPYROOM_BASE_URL", "https://"+c.Hostname), "/")
+	if u, err := url.Parse(c.BaseURL); err != nil || u.Hostname() == "" {
+		return c, fmt.Errorf("COPYROOM_BASE_URL must be a whole address, such as https://mail.acme.com")
+	} else if ip, _ := netip.ParseAddr(u.Hostname()); !c.Sandbox && (u.Hostname() == "localhost" || ip.IsLoopback()) {
+		return c, fmt.Errorf("COPYROOM_BASE_URL is %s, which only this machine can reach. Leave it out to use https://%s", c.BaseURL, c.Hostname)
 	}
 	switch c.Relay.TLS {
 	case "starttls", "tls", "none":

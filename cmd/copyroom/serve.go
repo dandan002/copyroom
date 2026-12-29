@@ -69,7 +69,7 @@ func serve(ctx context.Context, cfg config.Config, st *store.Store, box *secret.
 	wg.Go(func() { sending.Run(ctx, log) })
 	wg.Go(func() { sender.Run(ctx) })
 	if !sending.Get().Enabled() {
-		log.Warn("sending isn't set up, so agents can receive mail but not send it")
+		log.Warn("sending is off, so agents can receive mail but not send it")
 	}
 	failed := make(chan error, 2)
 	go func() {
@@ -140,8 +140,8 @@ func verifyDomains(ctx context.Context, cfg config.Config, sending *relay.Source
 			}
 			log.Info("verified a domain", "domain", d.Name)
 		}
-		// A server only this machine can reach has no use for DNS.
-		if cfg.Hostname != "localhost" {
+		// The sandbox has no use for DNS.
+		if !cfg.Sandbox {
 			ds, err := st.DomainsToRecheck(ctx)
 			if err != nil && ctx.Err() == nil {
 				log.Error("reading domains to check again", "err", err)
