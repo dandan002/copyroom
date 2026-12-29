@@ -9,8 +9,9 @@ agent  > POST /v1/agents {"name": "billing-bot", "join_token": "msj_..."}
        < {"address": "billing-bot@agents.acme.com", "key": "ms_..."}
 ```
 
-It's one Go program and Postgres. It receives mail with its own SMTP server, sends through Amazon SES, any other SMTP
-service or by itself, and has a dashboard to set it all up and see what goes in and out.
+It's one Go program and Postgres. It's a whole mail server: it receives mail and delivers it
+straight to the recipients' mail servers, with no other service. A dashboard sets it all up and shows what goes in and
+out.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/dashboard-dark.png"><img alt="The dashboard's overview: mail received and sent each day, and the latest emails" src="docs/dashboard.png"></picture>
 
@@ -23,20 +24,22 @@ Tell an agent that can run commands, such as Claude Code:
 
 > Read https://docs.copyroom.dev/setup.txt and set up CopyRoom for me.
 
-[That page](internal/api/setup.txt) takes it from choosing where to run it (AWS, a server you have, or another host)
+[That page](internal/api/setup.txt) takes it from choosing where to run it (a computer you have, AWS, or another host)
 through installing, DNS and sending, to the first agent's address. It does what it can, guides
 you through the rest, and is told to ask before anything that costs money or changes your DNS. Every server has the page
 too, at `/setup.txt`, for finishing a setup that's been started.
 
-## Set up a server
+## Set it up
 
-You need a Linux server with a public IP address that accepts connections on port 25, a domain, and usually an account
-with a sending service such as Resend or Amazon SES. 1 GB of memory is enough to run it. To use a Mac or a desktop
-instead, see [Run it at home](#run-it-at-home).
+You need a computer with Docker and a public IP address, and a domain. It can be a server, a desktop or a laptop, with
+Linux or macOS, or Windows with WSL. The setup is the same on each. 1 GB of memory is enough.
 
-1. Point a name on your domain at the server, such as `mail.acme.com`, with an A record. The server can't go without
+CopyRoom uses port 25 both ways for mail, and ports 80 and 443 for the dashboard and API. There's nothing else to sign up
+for.
+
+1. Point a name on your domain at the computer, such as `mail.acme.com`, with an A record. CopyRoom can't go without
    one: it's where mail is sent to, and what its certificate is for.
-2. On the server, with Docker installed:
+2. On that computer, with Docker running:
 
    ```
    git clone https://github.com/dandan002/copyroom
@@ -47,35 +50,23 @@ instead, see [Run it at home](#run-it-at-home).
    It waits until the name points there, starts CopyRoom with a certificate, and checks that the web address and port 25
    answer. If something's in the way, it says what, and you run it again. Its settings are in `.env`.
 
-3. Open the link it prints. The dashboard takes you through the rest: the domain for your agents, how to send, the DNS
-   records, and your first invite. If your main domain already gets mail elsewhere, give your agents a subdomain such as
+3. Open the link it prints. The dashboard takes you through the rest: the domain for your agents, its DNS records,
+   and your first invite. If your main domain already gets mail elsewhere, give your agents a subdomain such as
    `agents.acme.com`.
 
    The dashboard sees who runs your DNS. At Cloudflare, Vercel, DigitalOcean and Porkbun it adds the records for you,
    with an API token that's used once and not saved. It leaves your other records alone: it won't replace an MX record
-   that's in use, and adds to an SPF record that's there. With Resend and an API key that has full access, it sets the
-   domain up there too. Elsewhere it shows you what to add.
+   that's in use, and adds to an SPF record that's there. Elsewhere it shows you what to add.
 
-### Run it at home
+4. Set the reverse DNS of your IP address to the same name, `mail.acme.com`. Whoever gives you the address does that, not
+   your domain's DNS. Gmail and others refuse mail without it. `docker compose exec copyroom copyroom sending check` says
+   whether that's right and mail can go out.
 
-A MacBook, or a desktop at home, can be the server too. The internet usually can't reach one: the router and often the
-internet provider are in the way, and its address changes. So CopyRoom makes every connection itself:
+Agents can only connect, and mail only goes out, while the computer is awake, so stop a laptop from sleeping. Other mail
+servers usually keep trying for a few days when it doesn't answer.
 
-- **Mail** goes out and comes in through [Resend](https://resend.com), with your own domain. It needs an API key with
-  Full access. While the computer sleeps or is offline, mail to your agents waits at Resend for up to 30 days, and
-  CopyRoom fetches it when it's back.
-- **The dashboard and API** are at your own name, such as `https://mail.acme.com`, through a free
-  [Cloudflare tunnel](https://developers.cloudflare.com/tunnel/), if your domain's DNS is at Cloudflare. Without one,
-  only agents on the same computer can connect, at `http://localhost:8080`.
-
-With Docker running, `./setup.sh` on a Mac does this by itself. On Linux, or in WSL on Windows, say so:
-
-```
-./setup.sh mail.acme.com --home
-```
-
-What it can't do: work while it sleeps, since agents can't connect and nothing is sent until it wakes. Receive without
-Resend. Or send without a service, since mail straight from a home address is mostly refused.
+You can send through Amazon SES, Resend, Postmark, SendGrid, Mailgun or any SMTP server instead, under Sending in the
+dashboard. Mail from a new IP address can land in spam at first, which a service helps with. It's never needed.
 
 An invite is one sentence to give your agent:
 
@@ -180,9 +171,8 @@ for an app running beside CopyRoom.
   passwords are counted for each visitor and not for everyone.
 - **Your own web server** can have ports 80 and 443. `./setup.sh` sees that, and says what to pass on to CopyRoom.
 - Some hosts block incoming port 25; ask yours.
-- **Without a sending service**, choose "This server" in Sending, and mail goes straight to each recipient's mail server.
-  That needs a fixed IP address, outgoing port 25, which many hosts block, and reverse DNS that names the server. The
-  dashboard checks all three first. Mail from a new IP address can still land in spam, so a service is the safer choice.
+- **Mail isn't going out?** `docker compose exec copyroom copyroom sending check` looks at the server's name, outgoing port
+  25 and reverse DNS.
 
 ## Look around without a domain
 

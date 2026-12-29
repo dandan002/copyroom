@@ -1,7 +1,6 @@
 package dashboard
 
 import (
-	"cmp"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -60,19 +59,20 @@ func (d *Dashboard) overviewPage(w http.ResponseWriter, r *http.Request, status 
 	}
 	steps := []step{
 		{ID: "domain", Title: "Add a domain", Text: "Already get mail there? Use a subdomain.", Done: t.Domains > 0},
-		{ID: "sending", Title: "Set up sending", Text: "Amazon SES, any SMTP service, or this server itself.", Done: d.sending.Get().Enabled()},
 		{ID: "dns", Title: "Add the DNS records", Text: also, Done: t.Verified > 0},
 		{ID: "invite", Title: "Invite an agent", Done: t.Agents > 0},
 	}
 	if t.Tokens > 0 {
-		steps[3].Text, steps[3].Waiting = "Invite created. Waiting for an agent to use it.", true
+		steps[2].Text, steps[2].Waiting = "Invite created. Waiting for an agent to use it.", true
 	}
-	receiving, err := ops.Receiving(ctx, d.store, d.cfg)
-	if err != nil {
-		return err
+	if len(domains) > 0 && t.Verified == 0 {
+		if zone, h, ok := d.hostOf(ctx, domains[0].Name); ok {
+			steps[1].Text, steps[1].Auto = strings.TrimSpace("CopyRoom can add them for you: "+zone+" is at "+h.Name+". "+also), true
+		}
 	}
-	if d.cfg.ViaResend {
-		steps[1].Text = "Connect Resend, with an API key that has full access. It receives your mail too."
+	// The server sends mail itself unless that's been turned off.
+	if !d.sending.Get().Enabled() {
+		steps = slices.Insert(steps, 1, step{ID: "sending", Title: "Turn on sending", Text: "From this server, or through a service."})
 	}
 	finished := true
 	for i := range steps {
@@ -81,15 +81,7 @@ func (d *Dashboard) overviewPage(w http.ResponseWriter, r *http.Request, status 
 			steps[i].Now, finished = true, false
 		}
 	}
-	if len(domains) > 0 && t.Verified == 0 {
-		if zone, h, ok := d.hostOf(ctx, domains[0].Name); ok {
-			steps[2].Text, steps[2].Auto = strings.TrimSpace("CopyRoom can add them for you: "+zone+" is at "+h.Name+". "+also), true
-		}
-	}
 	data := map[string]any{"Steps": steps, "Finished": finished, "Totals": t, "Domains": domains, "Entry": entryOf(typed, problem)}
-	if len(domains) > 0 && d.sending.Get().Enabled() {
-		data["Receiving"] = receiving
-	}
 	if len(domains) > 0 {
 		data["Domain"] = domains[0]
 	}
@@ -177,7 +169,7 @@ func (d *Dashboard) addDomain(w http.ResponseWriter, r *http.Request) error {
 	if anyway := r.PostFormValue("anyway"); anyway != "" {
 		typed = anyway
 	} else {
-		if doubt, ok := errors.AsType[ops.Doubt](ops.Consider(r.Context(), d.dns, d.cfg.MX(), typed)); ok {
+		if doubt, ok := errors.AsType[ops.Doubt](ops.Consider(r.Context(), d.dns, d.cfg.Hostname, typed)); ok {
 			if r.PostFormValue("from") == "setup" {
 				return d.overviewPage(w, r, http.StatusBadRequest, typed, doubt)
 			}
@@ -212,15 +204,13 @@ func (d *Dashboard) records(r *http.Request, dom store.Domain, check bool) (rs [
 	ctx := r.Context()
 	sending := d.sending.Get()
 	seen := map[string]dns.Check{}
-	all := dns.Records(dom, d.cfg.MX(), sending)
+	all := dns.Records(dom, d.cfg.Hostname, sending)
 	if check {
 		var wg sync.WaitGroup
 		wg.Go(func() { zone, servers = d.dns.Zone(ctx, dom.Name) })
-		if !d.cfg.ViaResend {
-			wg.Go(func() { addresses, _ = d.dns.LookupHost(ctx, d.cfg.Hostname) })
-		}
+		wg.Go(func() { addresses, _ = d.dns.LookupHost(ctx, d.cfg.Hostname) })
 		var checks []dns.Check
-		wg.Go(func() { checks, verified = dns.CheckAll(ctx, d.dns, dom, d.cfg.MX(), sending) })
+		wg.Go(func() { checks, verified = dns.CheckAll(ctx, d.dns, dom, d.cfg.Hostname, sending) })
 		wg.Wait()
 		if wrong, known := dns.Wrong(checks); known && dom.VerifiedAt != nil && wrong != dom.RecordsWrong {
 			if err := d.store.SetRecordsWrong(ctx, dom.ID, wrong); err != nil {
@@ -295,13 +285,6 @@ func (d *Dashboard) domainPage(w http.ResponseWriter, r *http.Request, status in
 		return err
 	}
 	data["Connecting"] = now
-	if data["Receiving"], err = ops.Receiving(r.Context(), d.store, d.cfg); err != nil {
-		return err
-	}
-	if len(dom.ServiceRecords) > 0 && d.cfg.ViaResend {
-		// They're in the list with the rest.
-		data["Registered"] = true
-	}
 	if dom.VerifiedAt == nil || dom.RecordsWrong > 0 {
 		if z, h, ok := d.hostOf(r.Context(), dom.Name); ok {
 			data["Host"], data["HostZone"] = h, z
@@ -329,7 +312,7 @@ func (d *Dashboard) domainData(dom store.Domain, rs []record, checked bool, zone
 	}
 	return map[string]any{
 		"Domain": dom, "Records": rs, "Checked": checked, "Missing": missing, "Zone": zone, "Provider": provider, "ProviderLink": link, "Addresses": addresses,
-		"Agents": agents, "SettingUp": settingUp, "Sending": d.sending.Get().Enabled(), "Service": serviceFor(d.sending.Get()), "SES": d.sending.Get().IsSES(), "Region": relay.SESRegion(d.sending.Get().Host), "CanRegister": relay.CanRegister(d.sending.Get()), "Sandbox": d.cfg.Sandbox, "ViaResend": d.cfg.ViaResend,
+		"Agents": agents, "SettingUp": settingUp, "Sending": d.sending.Get().Enabled(), "Service": serviceFor(d.sending.Get()), "SES": d.sending.Get().IsSES(), "Region": relay.SESRegion(d.sending.Get().Host), "CanRegister": relay.CanRegister(d.sending.Get()), "Sandbox": d.cfg.Sandbox,
 	}
 }
 
@@ -363,7 +346,7 @@ func (d *Dashboard) zoneFile(w http.ResponseWriter, r *http.Request) error {
 	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", dom.Name+".zone.txt"))
-	for _, rec := range dns.Records(dom, d.cfg.MX(), d.sending.Get()) {
+	for _, rec := range dns.Records(dom, d.cfg.Hostname, d.sending.Get()) {
 		value := rec.Value + "."
 		if rec.Type == "TXT" {
 			// A string in a DNS record holds 255 bytes, and a long value is several.
@@ -385,7 +368,7 @@ func (d *Dashboard) connectDomain(w http.ResponseWriter, r *http.Request) error 
 	if err != nil {
 		return err
 	}
-	c, err := ops.Connect(r.Context(), d.Web, d.store, d.dns, d.cfg.MX(), d.sending.Get(), dom, strings.TrimSpace(r.PostFormValue("token")), strings.TrimSpace(r.PostFormValue("secret")))
+	c, err := ops.Connect(r.Context(), d.Web, d.store, d.dns, d.cfg.Hostname, d.sending.Get(), dom, strings.TrimSpace(r.PostFormValue("token")), strings.TrimSpace(r.PostFormValue("secret")))
 	if err != nil {
 		return d.domainPage(w, r, http.StatusBadRequest, dom, connecting{Problem: sentence(err)})
 	}
@@ -447,27 +430,10 @@ func (d *Dashboard) renderSending(w http.ResponseWriter, r *http.Request, status
 			f.Checks = append(f.Checks, check{Step: s})
 		}
 	}
-	services := slices.Clone(relay.Services)
-	if d.cfg.ViaResend {
-		// This computer can't send by itself, and only Resend receives for it, so that comes first.
-		services = slices.DeleteFunc(services, func(s relay.Service) bool { return s.ID == "direct" })
-		slices.SortStableFunc(services, func(a, b relay.Service) int { return cmp.Compare(rank(a), rank(b)) })
-		services[0].Hint = "Create an API key with Full access. Mail comes in through Resend too."
-		if !now.Enabled() && f.Provider == "ses" && status == http.StatusOK {
-			f.Provider = "resend"
-		}
-	}
 	return d.render(w, r, status, "sending", view{Nav: "sending", Title: "Sending", D: map[string]any{
-		"HasDomain": t.Domains > 0, "On": now.Enabled(), "Now": now, "FromEnv": d.sending.FromEnv(), "Form": f, "Providers": services, "Regions": relay.SESRegions, "Agents": agents,
+		"HasDomain": t.Domains > 0, "On": now.Enabled(), "Now": now, "FromEnv": d.sending.FromEnv(), "Form": f, "Providers": relay.Services, "Regions": relay.SESRegions, "Agents": agents,
 		"Problem": problem, "Detail": detail, "OfferForce": offerForce, "Editing": status != http.StatusOK && f.TestProblem == "" || r.URL.Query().Has("edit") || !now.Enabled(), "Host": d.cfg.Hostname, "Name": relay.ServiceName(now),
 	}})
-}
-
-func rank(s relay.Service) int {
-	if s.ID == "resend" {
-		return 0
-	}
-	return 1
 }
 
 // serviceFor is the sending service's name, when it's one that has to be told about each domain too.
@@ -486,7 +452,7 @@ func (d *Dashboard) saveSending(w http.ResponseWriter, r *http.Request) error {
 		}
 		return done(w, r, "/dashboard/sending", "sending-off")
 	}
-	if r.PostFormValue("provider") == "direct" && !d.cfg.ViaResend {
+	if r.PostFormValue("provider") == "direct" {
 		return d.saveDirect(w, r)
 	}
 	f := sendingForm{Provider: r.PostFormValue("provider"), Region: r.PostFormValue("region"), Host: strings.ToLower(strings.TrimSpace(r.PostFormValue("host"))), User: strings.TrimSpace(r.PostFormValue("user")), TLS: r.PostFormValue("tls")}

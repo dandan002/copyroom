@@ -19,13 +19,13 @@ type Service struct {
 }
 
 var Services = []Service{
+	{ID: "direct", Name: "This server"},
 	{ID: "ses", Name: "Amazon SES", Port: 587, Link: "https://console.aws.amazon.com/ses/home#/smtp", Hint: "Use SMTP credentials, not AWS access keys."},
 	{ID: "resend", Name: "Resend", Host: "smtp.resend.com", User: "resend", Port: 587, Link: "https://resend.com/api-keys", Hint: "Create an API key with Sending access."},
 	{ID: "postmark", Name: "Postmark", Host: "smtp.postmarkapp.com", Port: 587, Link: "https://account.postmarkapp.com/servers", Hint: "Use your server API token for both."},
 	{ID: "sendgrid", Name: "SendGrid", Host: "smtp.sendgrid.net", User: "apikey", Port: 587, Link: "https://app.sendgrid.com/settings/api_keys", Hint: "Needs Mail Send access."},
 	{ID: "mailgun", Name: "Mailgun", Host: "smtp.mailgun.org", Port: 587, Link: "https://app.mailgun.com", Hint: "Use your sending domain's SMTP credentials."},
 	{ID: "other", Name: "Other SMTP", Port: 587},
-	{ID: "direct", Name: "This server"},
 }
 
 // SESRegions are where Amazon SES has SMTP servers.
@@ -40,12 +40,12 @@ func SESRegion(host string) string {
 	return region
 }
 
-// ServiceID is which of Services these settings are for. SES is the one suggested when there are none.
+// ServiceID is which of Services these settings are for. The server itself is suggested when there are none.
 func ServiceID(r config.Relay) string {
 	switch {
-	case r.Direct:
+	case r.Direct || !r.Enabled():
 		return "direct"
-	case !r.Enabled() || r.IsSES():
+	case r.IsSES():
 		return "ses"
 	}
 	for _, s := range Services {

@@ -101,7 +101,7 @@ func run(ctx context.Context, t *ui.Terminal, args []string) error {
 	if err != nil {
 		return err
 	}
-	sending, err := relay.New(ctx, cfg.Relay, st, box)
+	sending, err := relay.New(ctx, cfg.Relay, cfg.Sandbox, st, box)
 	if err != nil {
 		return err
 	}

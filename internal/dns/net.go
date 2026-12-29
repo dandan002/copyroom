@@ -2,15 +2,12 @@ package dns
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net"
 	"net/netip"
 	"strings"
 	"sync"
 	"time"
-
-	"golang.org/x/net/dns/dnsmessage"
 )
 
 // Net looks records up at the domain's own name servers first. The system's resolver may remember for half an hour that
@@ -82,52 +79,6 @@ func (n *Net) LookupAddr(ctx context.Context, ip string) ([]string, error) {
 		}
 	}
 	return n.system.LookupAddr(ctx, ip)
-}
-
-// LookupAlias is where a CNAME record points, or "" without one. The standard library only follows them to an address,
-// and these don't always lead to one.
-func (n *Net) LookupAlias(ctx context.Context, name string) (string, error) {
-	r := n.direct(ctx, name)
-	if r == nil {
-		return "", errors.New("can't find the name servers of " + name)
-	}
-	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
-	defer cancel()
-	q, err := dnsmessage.NewName(dot(name))
-	if err != nil {
-		return "", err
-	}
-	id := uint16(time.Now().UnixNano())
-	ask := dnsmessage.Message{Header: dnsmessage.Header{ID: id}, Questions: []dnsmessage.Question{{Name: q, Type: dnsmessage.TypeCNAME, Class: dnsmessage.ClassINET}}}
-	raw, err := ask.Pack()
-	if err != nil {
-		return "", err
-	}
-	c, err := r.Dial(ctx, "udp", "")
-	if err != nil {
-		return "", err
-	}
-	defer c.Close()
-	end, _ := ctx.Deadline()
-	c.SetDeadline(end)
-	if _, err := c.Write(raw); err != nil {
-		return "", err
-	}
-	buf := make([]byte, 1500)
-	size, err := c.Read(buf)
-	if err != nil {
-		return "", err
-	}
-	var said dnsmessage.Message
-	if err := said.Unpack(buf[:size]); err != nil || said.ID != id {
-		return "", errors.New("a name server gave an answer that can't be read")
-	}
-	for _, a := range said.Answers {
-		if to, ok := a.Body.(*dnsmessage.CNAMEResource); ok {
-			return strings.TrimSuffix(to.CNAME.String(), "."), nil
-		}
-	}
-	return "", nil
 }
 
 // reverse is where an IPv4 address's names are kept: 4.3.2.1.in-addr.arpa for 1.2.3.4.

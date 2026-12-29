@@ -11,10 +11,6 @@ import (
 
 // What the dashboard needs: settings, sign-in, and views across all of an org's agents.
 
-// ReceiveProblem is the setting with what keeps mail from being received, when that's done through a service. It isn't
-// secret, so it isn't sealed.
-const ReceiveProblem = "receive-problem"
-
 // Setting is a setting's sealed value, or ErrNotFound.
 func (s *Store) Setting(ctx context.Context, key string) (sealed []byte, err error) {
 	err = s.pool.QueryRow(ctx, `select value_sealed from settings where key = $1`, key).Scan(&sealed)

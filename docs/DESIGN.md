@@ -20,7 +20,7 @@ Two things set it apart from other open-source projects, and win when there's a 
 | What agents may do | Anything a person with a mailbox may: write to anyone, receive, reply. No approval by default |
 | Limits | Emails an hour, for each agent and each conversation. They're for accidents, such as two bots answering each other |
 | Receiving | A built-in SMTP server from the start. SES receiving comes later, for hosts that can't open port 25 |
-| Sending | Through a relay, SES or other, or straight from the server for those who want no other service. The relay is the usual choice: new servers sending directly are often treated as spam, and many hosts block it |
+| Sending | Straight from the server to each recipient's mail server, so that no other service is needed. A relay, SES or other, can be chosen instead: mail from a new address can be treated as spam at first, and some hosts block port 25 |
 | Agents' side | An API with one-file clients for Python and JavaScript, the same as MCP tools, and a command line that signs in to a server from anywhere |
 | People's side | A dashboard for setting up and seeing what goes in and out, and a command line for the same setup. Approvals next. A full mail client may come later |
 | Hosted version | Possible later, so every row belongs to an org from the start. Self-hosted servers have one, `default` |

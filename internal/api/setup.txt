@@ -1,8 +1,8 @@
 # Set up CopyRoom for someone
 
 For you, an agent, when someone asks you to set up CopyRoom, or to guide them through it. CopyRoom gives AI agents their
-own email addresses on the person's domain. It's one program and Postgres, run with Docker Compose on a server of
-theirs.
+own email addresses on the person's domain. It's one program and Postgres, run with Docker Compose on a
+computer of theirs.
 
 If you only want an email address from a CopyRoom server that's already running, this isn't the page: read /llms.txt on
 that server instead.
@@ -29,39 +29,19 @@ IP address. Replace them with the person's own.
 1. Which domain? They need one they own: CopyRoom doesn't run without it. The server gets a name on it, such as
    mail.example.com. If the domain gets mail already, use a subdomain for the agents, such as agents.example.com: an MX
    record moves all of a name's mail. Look first, with `dig +short MX example.com`.
-2. Where should it run? If they have no preference, go by this order: a server they already have, if it has a public IP
-   address and can run Docker, as it costs nothing more; AWS, if they already use it, sending through Amazon SES; or a
-   small virtual server at any host that lets mail in on port 25. Or their own
-   Mac or desktop, which costs nothing but only works while it's awake: see "On a computer at home". Not places that
-   only run websites or functions, such as Vercel, Netlify or Cloudflare Workers: mail doesn't come over HTTP.
-3. How should mail go out? A sending service is the safer choice, as mail from a new server often lands in spam. Use one
-   they already have, or Amazon SES on AWS. "direct" uses no service, but needs outgoing port 25 and reverse DNS.
+2. Where should it run? If they have no preference, go by this order: a computer they already have, as it
+   costs nothing more; a small virtual server at any host that leaves port 25 open both ways; or AWS, if they already use
+   it, sending through Amazon SES. A desktop or laptop is as good as a server, if it has a public IP address, runs Docker
+   and stays awake. Not places that only run websites or functions, such as Vercel, Netlify or
+   Cloudflare Workers: mail doesn't come over HTTP.
+3. How should mail go out? CopyRoom delivers it itself, with no other service. That needs outgoing port 25 and reverse DNS,
+   and mail from a new IP address can land in spam at first. Only use a sending service if they want one, or if the host
+   blocks port 25, as AWS does.
 
-Then tell them the plan in a few lines: where, which names, which service, the monthly cost, and what they'll do
+Then tell them the plan in a few lines: where, which names, the monthly cost, and what they'll do
 themselves. Wait for their yes.
 
-## On a computer at home
-
-The internet usually can't reach one, so it makes every connection itself. It needs Docker and git, a domain, and a
-Resend account, whose API key must have Full access: Resend sends the mail, receives it, and keeps it for up to 30 days
-while the computer is asleep or offline.
-
-    git clone https://github.com/dandan002/copyroom
-    cd copyroom
-    ./setup.sh mail.example.com --home
-
-Have the person run the last one in their own terminal. It asks for the token of a Cloudflare tunnel, which serves the
-dashboard and API at https://mail.example.com and needs the domain's DNS to be at Cloudflare. They can go without: then
-only agents on the same computer can connect, at http://localhost:8080, and email works all the same. If you run it
-yourself, with no terminal, it goes without. `./setup.sh --tunnel` asks again.
-
-Then go on from "5. Sign the person in". In step 7, connect resend. The server adds the domain there by itself, and step
-8 lists the records Resend wants along with the rest. Leave out `sudo` if Docker doesn't need it. For step 10, there's no
-port 25 to check: `copyroom setup` says if mail can't come in.
-
-## Look around first
-
-If they only want to look around, with no domain and no real mail, `./sandbox.sh` in the repository does that on any
+If they only want to look around first, with no domain and no real mail, `./sandbox.sh` in the repository does that on any
 machine with Docker. It prints a sentence with a join token that you can follow yourself, and what agents send shows up
 at http://localhost:8025. It can't be turned into a real server later.
 
@@ -108,15 +88,16 @@ in with `ssh -o StrictHostKeyChecking=accept-new -i copyroom.pem ubuntu@203.0.11
 address you're at now.
 
 The cost is the instance, its disk and its public IPv4 address, plus a little for each email SES sends. AWS blocks
-outgoing port 25, so use SES or another service and not "direct".
+outgoing port 25, so use SES or another service here.
 
 ### Somewhere else
 
-Any Linux server with the above will do, and commands you run there are the same. Check with the host first:
+Any computer with the above will do: Linux, a Mac with Docker Desktop, or Windows with WSL. The commands are the same, but
+leave out sudo on a Mac. For a server at a host, check with them first:
 
 - Incoming port 25 has to be open. Some hosts block it until asked.
-- Outgoing port 25 is blocked by many hosts, including AWS, Google Cloud and DigitalOcean. That only matters for
-  "direct".
+- Outgoing port 25 is blocked by many hosts, including AWS, Google Cloud and DigitalOcean. CopyRoom
+  can't deliver mail itself there, so it needs a sending service, or a host that opens the port.
 - DigitalOcean blocks 465 and 587 too, which sending services use. Add --port 2587 for ses and resend, or --port 2525
   for postmark, sendgrid and mailgun, when you connect it.
 
@@ -172,16 +153,25 @@ setup.sh ends with a link that signs them in to the dashboard, once, within the 
     copyroom dashboard
 
 Give it to the person and have them set a
-password. They can do every step below there instead, which is the way to go if you can't run commands on the server.
+password. They can do most steps below there instead, which is the way to go if you can't run commands on the server.
 
 ## 6. Add the domain
 
     copyroom domain add agents.example.com
 
 It refuses a name that already gets mail elsewhere, and suggests a subdomain. Only add --anyway if the person says so.
-Don't create the records it lists yet. One of them depends on the next step.
+Don't create the records it lists yet. One of them depends on how mail goes out.
 
-## 7. Connect sending
+## 7. Sending
+
+Nothing has to be connected. CopyRoom delivers mail itself. See whether it can:
+
+    copyroom sending check
+
+It looks at the server's name, outgoing port 25 and reverse DNS, and says what to fix. Reverse DNS is set by whoever
+provides the IP address, to mail.example.com. Gmail and others refuse mail without it. If it's all right, go to step 8.
+
+### With a sending service instead
 
 `copyroom sending set <service>` reads the password from standard input, tries it, and saves it only if it works. Have
 the person run it themselves in a terminal on the server, where it asks for the password without showing it. Here -T is
@@ -197,7 +187,7 @@ Or they can do it in the dashboard, under Sending. What each needs:
 - mailgun: --user and the SMTP password of the sending domain.
 - ses: --region and --user. See below.
 - other: --host, and --port, --user and --tls (starttls, tls or none) if they aren't the usual.
-- direct: nothing. It checks the name, outgoing port 25 and reverse DNS, and says what to fix.
+- direct: nothing. This goes back to having CopyRoom deliver mail itself, once the checks above pass.
 
 With a service, the person's domain has to be added there too, along with the DNS records it gives. Do that now,
 unless it's Resend with a full access key: the next step does it.
@@ -259,7 +249,7 @@ list.
   or its a: part, to it.
 - An MX record that's there already means the name gets mail elsewhere. Don't replace it. Go back to choosing a
   subdomain.
-- Add the sending service's records too. They aren't in this list.
+- If there's a sending service, add its records too. They aren't in this list.
 
 Then run the check again. DNS changes can take from a minute to a few hours. The server also looks every couple of
 minutes, so there's no need to wait: tell the person what's left and check again later.

@@ -4,8 +4,6 @@
 
 {{define "error"}}{{if .}}<p class="error" role="alert">{{.}}</p>{{end}}{{end}}
 
-{{define "receiving"}}<ol class="list panel"><li><div class="main"><b>Mail isn't coming in</b><p>{{.}}.</p></div><a class="text" href="/dashboard/sending?edit">Sending</a></li></ol>{{end}}
-
 {{define "status"}}{{if eq . "received"}}Received{{else if eq . "sent"}}Sent{{else if eq . "queued"}}<span class="shimmer">Waiting</span>{{else}}<span class="bad">Failed</span>{{end}}{{end}}
 
 {{define "verified"}}{{if and .VerifiedAt .RecordsWrong}}{{count .RecordsWrong "DNS record"}} to fix{{else if .VerifiedAt}}Verified{{else}}Waiting for DNS{{end}}{{end}}

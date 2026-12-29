@@ -1,6 +1,6 @@
 #!/bin/sh
 # Runs CopyRoom on this machine to look around: no domain needed, and no real mail comes in or goes out.
-# For real mail, run ./setup.sh on a server.
+# For real mail, run ./setup.sh.
 set -eu
 cd "$(dirname "$0")"
 
@@ -39,7 +39,7 @@ start)
 	copy "./sandbox.sh mail <name>@$domain \"Hello\" \"What can you do?\""
 	echo
 	quiet "What it sends shows up at http://localhost:8025. Nothing leaves this machine."
-	quiet "For real mail on your own domain, run ./setup.sh on a server."
+	quiet "For real mail on your own domain, run ./setup.sh."
 	echo
 	;;
 mail)

@@ -246,11 +246,12 @@ func TestDashboardIsClosed(t *testing.T) {
 }
 
 func TestDashboardSetup(t *testing.T) {
-	// A new server on a real name, with nothing set in its environment.
+	// A server with nothing set in its environment, and sending turned off.
 	e := start(t, func(c *config.Config) { c.Relay = config.Relay{} })
+	must(t, e.sending.Save(context.Background(), config.Relay{}))
 	b := e.signedIn()
 	_, page := b.post("/dashboard/domains", url.Values{"domain": {"https://Agents.B.example/"}})
-	has(t, page, "agents.b.example", "Set up sending first", "Waiting for DNS")
+	has(t, page, "agents.b.example", "Turn on sending first", "Waiting for DNS")
 	if res, page := b.post("/dashboard/domains", url.Values{"domain": {"not a domain"}}); res.StatusCode != 400 || !strings.Contains(page, "isn&#39;t a domain name") {
 		t.Errorf("%d", res.StatusCode)
 	}
@@ -438,6 +439,7 @@ func TestDashboardSteps(t *testing.T) {
 // A domain that gets mail elsewhere, or isn't there, is asked about before it's used.
 func TestDashboardDoubts(t *testing.T) {
 	e := start(t, func(c *config.Config) { c.Relay = config.Relay{} })
+	must(t, e.sending.Save(context.Background(), config.Relay{}))
 	b := e.signedIn()
 	must(t, e.store.DeleteDomain(context.Background(), e.domain.OrgID, e.domain.ID))
 	if page := b.get("/dashboard/sending"); !strings.Contains(page, "Add a domain first") || strings.Contains(page, `name="provider"`) {
@@ -623,9 +625,29 @@ func TestDashboardMail(t *testing.T) {
 	}
 }
 
-// A server that sends by itself is connected once its checks pass, and not before.
+// A new server delivers mail itself, with nothing to connect.
+func TestSendsByItself(t *testing.T) {
+	e := start(t, func(c *config.Config) { c.Relay = config.Relay{} })
+	b := e.signedIn()
+	key := e.signUp("bot")
+	if page := b.get("/dashboard"); strings.Contains(page, "sending</h2>") {
+		t.Error("asks for sending to be set up")
+	}
+	has(t, b.get("/dashboard/sending"), "Connected as mail.a.example", "Check it")
+	e.dns.set("mx:x.example", "mx.x.example.")
+	e.dns.set("a:mx.x.example", "203.0.113.51")
+	e.ok("POST", "/v1/messages", key, obj{"to": "ana@x.example", "text": "x"})
+	e.eventually("it's delivered", func() bool { return len(e.relay.all()) == 1 })
+	// Off stays off.
+	b.post("/dashboard/sending", url.Values{"off": {"1"}})
+	has(t, b.get("/dashboard"), "Turn on sending")
+	e.refused(503, "POST", "/v1/messages", key, obj{"to": "ana@x.example", "text": "x"})
+}
+
+// Turned off, a server that sends by itself is connected again once its checks pass, and not before.
 func TestDashboardSendDirect(t *testing.T) {
 	e := start(t, func(c *config.Config) { c.Relay = config.Relay{} })
+	must(t, e.sending.Save(context.Background(), config.Relay{}))
 	b := e.signedIn()
 	key := e.signUp("bot")
 	other := e.signUp("other")

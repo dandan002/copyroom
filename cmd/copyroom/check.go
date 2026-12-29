@@ -26,7 +26,7 @@ func (a *admin) check(ctx context.Context, _ []string) error {
 		Dial:  (&net.Dialer{Timeout: 10 * time.Second}).DialContext,
 	}
 	look := func() []ops.Step {
-		if a.nameOnly && !a.cfg.ViaResend {
+		if a.nameOnly {
 			return []ops.Step{reach.Name(ctx, a.cfg)}
 		}
 		return reach.All(ctx, a.cfg)
@@ -58,6 +58,12 @@ func (a *admin) check(ctx context.Context, _ []string) error {
 	if ctx.Err() != nil {
 		return ui.ErrStopped
 	}
+	return a.checked(steps, "the internet can't reach this server yet")
+}
+
+// checked shows how some checks went, and fails with a problem if any did.
+func (a *admin) checked(steps []ops.Step, problem string) error {
+	left := func(s ops.Step) bool { return !s.Done }
 	if !a.json {
 		a.showReach(steps)
 	}
@@ -68,7 +74,7 @@ func (a *admin) check(ctx context.Context, _ []string) error {
 		}
 	}
 	if !ok {
-		return errors.New("the internet can't reach this server yet")
+		return errors.New(problem)
 	}
 	return nil
 }

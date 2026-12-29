@@ -62,10 +62,6 @@ func serve(ctx context.Context, cfg config.Config, st *store.Store, box *secret.
 	var wg sync.WaitGroup
 	wg.Go(func() { a.Run(ctx, hooks.Wake) })
 	wg.Go(func() { hooks.Run(ctx) })
-	if cfg.ViaResend {
-		pickup := inbound.NewPickup(cfg, st, sending.Get, &http.Client{Timeout: 3 * time.Minute}, net.DefaultResolver, log)
-		wg.Go(func() { pickup.Run(ctx) })
-	}
 	wg.Go(func() { verifyDomains(ctx, cfg, sending, resolver, st, log) })
 	if cfg.KeepFor > 0 {
 		wg.Go(func() { forget(ctx, cfg.KeepFor, st, log) })
@@ -73,7 +69,7 @@ func serve(ctx context.Context, cfg config.Config, st *store.Store, box *secret.
 	wg.Go(func() { sending.Run(ctx, log) })
 	wg.Go(func() { sender.Run(ctx) })
 	if !sending.Get().Enabled() {
-		log.Warn("sending isn't set up, so agents can receive mail but not send it")
+		log.Warn("sending is off, so agents can receive mail but not send it")
 	}
 	failed := make(chan error, 2)
 	go func() {
@@ -135,7 +131,7 @@ func verifyDomains(ctx context.Context, cfg config.Config, sending *relay.Source
 			log.Error("reading unverified domains", "err", err)
 		}
 		for _, d := range ds {
-			if _, ok := dns.CheckAll(ctx, resolver, d, cfg.MX(), sending.Get()); !ok {
+			if _, ok := dns.CheckAll(ctx, resolver, d, cfg.Hostname, sending.Get()); !ok {
 				continue
 			}
 			if err := st.MarkVerified(ctx, d.ID); err != nil {
@@ -151,7 +147,7 @@ func verifyDomains(ctx context.Context, cfg config.Config, sending *relay.Source
 				log.Error("reading domains to check again", "err", err)
 			}
 			for _, d := range ds {
-				checks, _ := dns.CheckAll(ctx, resolver, d, cfg.MX(), sending.Get())
+				checks, _ := dns.CheckAll(ctx, resolver, d, cfg.Hostname, sending.Get())
 				wrong, known := dns.Wrong(checks)
 				if !known {
 					continue

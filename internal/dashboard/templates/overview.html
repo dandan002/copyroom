@@ -14,7 +14,6 @@
 {{else}}
 <div class="top"><h1>Overview</h1><div class="actions"><a class="button primary" href="/dashboard/agents?invite">{{template "icon" "plus"}}Invite agent</a></div></div>
 {{end}}
-{{with $d.Receiving}}{{template "receiving" .}}{{end}}
 {{$wrong := false}}{{range $d.Domains}}{{if and .VerifiedAt .RecordsWrong}}{{$wrong = true}}{{end}}{{end}}
 {{if $wrong}}<ol class="list panel">{{range $d.Domains}}{{if and .VerifiedAt .RecordsWrong}}<li><div class="main"><a class="wraps" href="/dashboard/domains/{{.ID}}">{{.Name}} has {{count .RecordsWrong "DNS record"}} to fix</a><p>Mail to or from it can fail until then.</p></div></li>{{end}}{{end}}</ol>{{end}}
 {{if $d.Bars}}

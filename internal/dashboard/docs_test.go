@@ -95,9 +95,9 @@ func TestDocsMatchTheCode(t *testing.T) {
 	})
 	_, said, _ := strings.Cut(run, `id="settings"`)
 	same(t, "setting", settings, every(`<code>(COPYROOM_[A-Z_]+)</code>`, said))
-	// The sandbox isn't for a server, and the last three are Docker's to read.
+	// The sandbox isn't for a server, and the last two are Docker's to read.
 	inEnv := slices.DeleteFunc(settings, func(s string) bool { return s == "COPYROOM_SANDBOX" })
-	same(t, "setting", append(inEnv, "POSTGRES_PASSWORD", "COMPOSE_PROFILES", "COPYROOM_TUNNEL_TOKEN"), every(`(?m)^#?([A-Z_]+)=`, source(t, "../../.env.example")))
+	same(t, "setting", append(inEnv, "POSTGRES_PASSWORD", "COMPOSE_PROFILES"), every(`(?m)^#?([A-Z_]+)=`, source(t, "../../.env.example")))
 
 	if !strings.Contains(api, "up to 7 MB") || !strings.Contains(run, "1,234 recipients an hour") {
 		t.Error("this server's own limits aren't in the docs")

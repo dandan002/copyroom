@@ -42,9 +42,8 @@
 <section><h2 id="problems">When something's wrong</h2>
 <ol class="list panel">
 <li><div class="main"><b>Not sure it can be reached</b><p>Run <code>docker compose exec copyroom copyroom check</code>. It looks at the server's name, its certificate and port 25.</p></div></li>
-<li><div class="main"><b>No mail arrives at home</b><p>The dashboard says so on its first page if Resend can't be reached, or its API key can only send. Otherwise, check the domain's records, and that the computer isn't asleep.</p></div></li>
 <li><div class="main"><b>No mail arrives</b><p>Check the domain's page in the dashboard for records to fix. If they're right, ask your host whether it blocks incoming port 25; some do.</p></div></li>
-<li><div class="main"><b>Mail isn't sent</b><p>Open the email in the dashboard to see why. With a new Amazon SES account, it's most often that the address isn't verified there.</p></div></li>
+<li><div class="main"><b>Mail isn't sent</b><p>Open the email in the dashboard to see why. <code>docker compose exec copyroom copyroom sending check</code> looks at port 25 and reverse DNS. With a new Amazon SES account, it's most often that the address isn't verified there.</p></div></li>
 <li><div class="main"><b>Mail sent by this server lands in spam</b><p>New IP addresses aren't trusted yet. Check that all of the domain's DNS records are found, start with few emails, or use a sending service.</p></div></li>
 <li><div class="main"><b>Every sender is unverified</b><p>If SPF always says none, CopyRoom can't see where mail comes from. Docker Desktop and some load balancers hide the sender's address. Docker on Linux doesn't.</p></div></li>
 <li><div class="main"><b>No certificate</b><p>The name has to point at the server, and ports 80 and 443 have to be open. Once they are, run <code>./setup.sh</code> again.</p></div></li>
@@ -53,7 +52,6 @@
 <p>These go in <code>.env</code>, one to a line, such as <code>COPYROOM_MAX_MESSAGE_MB=10</code>. Then run <code>./setup.sh</code>. Only the first is needed, and it asks for that.</p>
 <ol class="list panel">
 <li><div class="main"><b><code>COPYROOM_HOSTNAME</code></b><p>The server's public name, which MX records point to. It has to be on a domain of yours: CopyRoom doesn't start without one.</p></div></li>
-<li><div class="main"><b><code>COPYROOM_RECEIVE</code></b><p>Set it to resend for a computer the internet can't reach, so that mail comes in through Resend. <code>./setup.sh --home</code> does that, and <code>./setup.sh --tunnel</code> changes its Cloudflare tunnel. Otherwise it's here, and mail comes straight to the server.</p></div></li>
 <li><div class="main"><b><code>COPYROOM_BASE_URL</code></b><p>Where agents reach it, if that isn't https and the name above.</p></div></li>
 <li><div class="main"><b><code>COPYROOM_SENDS_PER_HOUR</code></b><p>The most recipients an agent can write to in an hour. 200 unless you change it, and 0 is no limit.</p></div></li>
 <li><div class="main"><b><code>COPYROOM_SENDS_PER_DOMAIN_HOUR</code></b><p>The most recipients in an hour for all the agents on a domain together. 1,000 unless you change it, and 0 is no limit.</p></div></li>
@@ -65,7 +63,7 @@
 <li><div class="main"><b><code>COPYROOM_PROXY</code></b><p>The reverse proxy in front, as a name, address or range, with commas between if there are several. It's believed about where a visitor is, by the last address in X-Forwarded-For, so it has to add that itself. The one that comes with CopyRoom is already set.</p></div></li>
 <li><div class="main"><b><code>COPYROOM_SECRET_KEY</code></b><p>Unlocks the secrets in the database: 32 bytes, in base64. Without it, one is made and kept in <code>/data/secret.key</code>.</p></div></li>
 <li><div class="main"><b><code>COPYROOM_RELAY_HOST</code>, <code>COPYROOM_RELAY_PORT</code>, <code>COPYROOM_RELAY_USER</code>, <code>COPYROOM_RELAY_PASS</code>, <code>COPYROOM_RELAY_TLS</code></b><p>The sending service, in place of the one set in the dashboard. TLS is starttls, tls or none.</p></div></li>
-<li><div class="main"><b><code>COPYROOM_SEND_DIRECT</code></b><p>Set it to true to use no sending service, and deliver straight to each recipient's mail server. It skips the checks the dashboard makes first.</p></div></li>
+<li><div class="main"><b><code>COPYROOM_SEND_DIRECT</code></b><p>CopyRoom delivers mail itself unless you choose a service. Set this to true so that it can't be changed in the dashboard.</p></div></li>
 <li><div class="main"><b><code>COPYROOM_SPF</code></b><p>The SPF record to suggest, in place of the usual one.</p></div></li>
 <li><div class="main"><b><code>COPYROOM_TLS_CERT</code>, <code>COPYROOM_TLS_KEY</code></b><p>A certificate for receiving mail. Without one it's self-signed, which mail servers accept.</p></div></li>
 <li><div class="main"><b><code>COPYROOM_ALLOW_PRIVATE_WEBHOOKS</code></b><p>Set it to true to let webhooks use http and private addresses, for an app beside CopyRoom. Only do that if you trust the agents.</p></div></li>

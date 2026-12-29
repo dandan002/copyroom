@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"net"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -56,29 +55,16 @@ type MXResolver interface {
 	LookupMXHosts(ctx context.Context, name string) ([]string, error)
 }
 
-// Records are what a domain needs. Without a hostname, its mail is received by a service, which says what it wants.
 func Records(d store.Domain, hostname string, relay config.Relay) []Record {
 	// The proof goes by the same name as the domain's DKIM selector, so domains added when this was called mailsend keep
 	// the records they have.
-	all := []Record{
+	return []Record{
 		{"TXT", "_" + d.DKIMSelector + "." + d.Name, d.DKIMSelector + "-verify=" + d.VerifyToken, true, "proves you own the domain"},
 		{"TXT", d.DKIMSelector + "._domainkey." + d.Name, "v=DKIM1; k=rsa; p=" + d.DKIMPublic, true, "signs outgoing mail (DKIM)"},
 		{"MX", d.Name, "10 " + hostname, false, "receives mail"},
 		{"TXT", d.Name, relay.SPFRecord(hostname), false, "allows sending (SPF). Merge with any existing SPF record"},
 		{"TXT", "_dmarc." + d.Name, "v=DMARC1; p=none", false, "sets the policy for mail that fails checks (DMARC)"},
 	}
-	if hostname != "" {
-		return all
-	}
-	all = slices.DeleteFunc(all, func(r Record) bool { return r.Type == "MX" })
-	for _, r := range d.ServiceRecords {
-		why := "lets Resend send for the domain"
-		if r.Type == "MX" && r.Name == d.Name {
-			why = "receives mail"
-		}
-		all = append(all, Record{r.Type, r.Name, r.Value, false, why})
-	}
-	return all
 }
 
 // CheckAll looks every record up. The domain is verified when all the required ones are there.
@@ -89,7 +75,7 @@ func CheckAll(ctx context.Context, r MXResolver, d store.Domain, hostname string
 	checks = make([]Check, len(records))
 	var wg sync.WaitGroup
 	for i, rec := range records {
-		wg.Go(func() { checks[i] = lookup(ctx, r, rec) })
+		wg.Go(func() { checks[i] = lookup(ctx, r, rec, hostname) })
 	}
 	wg.Wait()
 	verified = true
@@ -99,26 +85,15 @@ func CheckAll(ctx context.Context, r MXResolver, d store.Domain, hostname string
 	return checks, verified
 }
 
-func lookup(ctx context.Context, r MXResolver, rec Record) Check {
+func lookup(ctx context.Context, r MXResolver, rec Record, hostname string) Check {
 	c := Check{Record: rec}
 	var others []string
-	if rec.Type == "CNAME" {
-		if r, ok := r.(interface {
-			LookupAlias(ctx context.Context, name string) (string, error)
-		}); ok {
-			to, err := r.LookupAlias(ctx, rec.Name)
-			c.Asked, c.OK = Answered(err), strings.EqualFold(to, rec.Value)
-			if to != "" {
-				others = append(others, to)
-			}
-		}
-	} else if rec.Type == "MX" {
-		_, want, _ := strings.Cut(rec.Value, " ")
+	if rec.Type == "MX" {
 		hosts, err := r.LookupMXHosts(ctx, rec.Name)
 		c.Asked = Answered(err)
 		for _, h := range hosts {
 			h = strings.TrimSuffix(h, ".")
-			c.OK = c.OK || strings.EqualFold(h, want)
+			c.OK = c.OK || strings.EqualFold(h, hostname)
 			others = append(others, h)
 		}
 	} else {
