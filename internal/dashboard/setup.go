@@ -397,13 +397,14 @@ func (d *Dashboard) saveSending(w http.ResponseWriter, r *http.Request) error {
 		f.Host = "email-smtp." + f.Region + ".amazonaws.com"
 	}
 	next := config.Relay{Host: f.Host, Port: f.Port, User: f.User, Pass: strings.TrimSpace(r.PostFormValue("pass")), TLS: f.TLS}
-	// Left blank, the password stays as it was, but only for the same service: never sent somewhere new.
-	if next.Pass == "" && now.Host == next.Host && now.User == next.User {
+	// Left blank, the password stays as it was, but only for the same service, reached the same way: never sent somewhere
+	// new, or without the encryption it had.
+	if next.Pass == "" && now.Host == next.Host && now.Port == next.Port && now.TLS == next.TLS && now.User == next.User {
 		next.Pass = now.Pass
 		f.HasPass = next.Pass != ""
 	}
-	// One that was typed but didn't work out comes back sealed, so it needn't be found again. It's only for that server.
-	sealedFor := "a password typed for " + next.Host
+	// One that was typed but didn't work out comes back sealed, so it needn't be found again. It's held to the same.
+	sealedFor := fmt.Sprintf("a password typed for %s port %d with %s", next.Host, next.Port, next.TLS)
 	if kept, err := base64.StdEncoding.DecodeString(r.PostFormValue("kept")); err == nil && next.Pass == "" && len(kept) > 0 {
 		if plain, err := d.box.Open(kept, sealedFor); err == nil {
 			next.Pass = string(plain)
@@ -425,7 +426,7 @@ func (d *Dashboard) saveSending(w http.ResponseWriter, r *http.Request) error {
 	case next.TLS != "starttls" && next.TLS != "tls" && next.TLS != "none":
 		problem = "Choose an encryption type."
 	case next.User != "" && next.Pass == "":
-		problem = "Enter the password."
+		problem = "Enter the password. A saved one is only used with the same server, port, encryption and username."
 	}
 	if problem != "" {
 		return d.renderSending(w, r, http.StatusBadRequest, f, problem, "", false)

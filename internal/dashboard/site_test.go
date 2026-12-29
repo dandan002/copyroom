@@ -62,12 +62,12 @@ func TestSite(t *testing.T) {
 	}
 	// The limits it states are the ones a server has unless it's told otherwise.
 	run, _ := find("/run")
-	for _, s := range []string{"200 recipients an hour, and send 20 emails an hour in one conversation", "together can write to 1,000", "1,000 unless you change it", "200 unless you change it", "20 unless you change it", "25 unless you change it"} {
+	for _, s := range []string{"200 recipients an hour, and send 20 emails an hour in one conversation", "together can write to 1,000", "1,000 unless you change it", "can have 1,024 MB of mail", "1,024 unless you change it", "200 unless you change it", "20 unless you change it", "25 unless you change it"} {
 		if !strings.Contains(run, s) {
 			t.Errorf("the run page doesn't say %q", s)
 		}
 	}
-	if b, _ := os.ReadFile("../config/config.go"); !strings.Contains(string(b), `_MAX_MESSAGE_MB", 25,`) || !strings.Contains(string(b), `_SENDS_PER_HOUR", 200,`) || !strings.Contains(string(b), `_SENDS_PER_DOMAIN_HOUR", 1000,`) || !strings.Contains(string(b), `_SENDS_PER_THREAD_HOUR", 20,`) {
+	if b, _ := os.ReadFile("../config/config.go"); !strings.Contains(string(b), `_MAX_MESSAGE_MB", 25,`) || !strings.Contains(string(b), `_SENDS_PER_HOUR", 200,`) || !strings.Contains(string(b), `_SENDS_PER_DOMAIN_HOUR", 1000,`) || !strings.Contains(string(b), `_STORAGE_MB", 1024,`) || !strings.Contains(string(b), `_SENDS_PER_THREAD_HOUR", 20,`) {
 		t.Error("a server's usual limits have changed, so Site's have to")
 	}
 }

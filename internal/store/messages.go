@@ -76,6 +76,27 @@ type Inbound struct {
 	Parsed      message.Parsed
 	Auth        Auth
 	Raw         []byte
+	// MaxStored is the most the agent can have stored, in bytes. 0 is no limit.
+	MaxStored int64
+}
+
+// ErrFull is when an agent has as much mail stored as it can.
+var ErrFull = errors.New("this agent's storage is full")
+
+// Full is whether an agent has as much mail stored as it can. The last email may take it a little over, so that whether
+// there's room doesn't depend on the email: a sender could be told yes, and then no, for as long as it kept trying.
+func (s *Store) Full(ctx context.Context, agentID string, most int64) (bool, error) {
+	return full(ctx, s.pool, agentID, most)
+}
+
+func full(ctx context.Context, db interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}, agentID string, most int64) (full bool, err error) {
+	if most <= 0 {
+		return false, nil
+	}
+	err = db.QueryRow(ctx, `select coalesce(sum(size), 0) >= $2 from messages where agent_id = $1`, agentID, most).Scan(&full)
+	return full, err
 }
 
 // SaveInbound files received mail for each agent it's for, all or none, so the sending server can safely retry. Mail
@@ -102,6 +123,11 @@ func saveOne(ctx context.Context, tx pgx.Tx, m Inbound) error {
 	tag, err := tx.Exec(ctx, `update messages set delivered_to = (select array_agg(distinct x) from unnest(delivered_to || $3::text[]) x) where agent_id = $1 and dedupe = $2`, a.ID, p.Dedupe, m.DeliveredTo)
 	if err != nil || tag.RowsAffected() > 0 {
 		return err
+	}
+	if full, err := full(ctx, tx, a.ID, m.MaxStored); err != nil {
+		return err
+	} else if full {
+		return ErrFull
 	}
 	refs := append(append([]string{}, p.References...), p.InReplyTo...)
 	threadID, err := threadFor(ctx, tx, a, p.MessageID, p.InReplyTo, refs, p.Subject)
@@ -184,6 +210,7 @@ type Queued struct {
 	// PerHour and PerDomainHour are the most recipients in an hour, for the agent and for everyone on its domain, and
 	// PerThreadHour the most emails in one conversation. 0 is no limit.
 	PerHour, PerDomainHour, PerThreadHour int
+	MaxStored                             int64 // as for Inbound
 }
 
 // Queue puts an email in the outbox. With an idempotency key already used for the same request, it returns that one.
@@ -212,6 +239,11 @@ func (s *Store) Queue(ctx context.Context, q Queued) (Message, error) {
 			if !errors.Is(err, pgx.ErrNoRows) {
 				return err
 			}
+		}
+		if full, err := full(ctx, tx, q.Agent.ID, q.MaxStored); err != nil {
+			return err
+		} else if full {
+			return ErrFull
 		}
 		o, threadID := q.Out, q.ThreadID
 		if threadID == "" {
@@ -388,6 +420,17 @@ func (s *Store) Thread(ctx context.Context, agentID, id string) (Thread, error) 
 		return Thread{}, ErrNotFound
 	}
 	return one[Thread](ctx, s, threadSelect+`where t.agent_id = $1 and t.id = $2 group by t.id`, agentID, id)
+}
+
+// Forget deletes up to a thousand emails from before the time given, and the conversations that leaves empty. Those still
+// to be sent are kept. It returns how many emails there were.
+func (s *Store) Forget(ctx context.Context, before time.Time) (int64, error) {
+	tag, err := s.pool.Exec(ctx, `delete from messages where id in (select id from messages where created_at < $1 and status <> 'queued' limit 1000)`, before)
+	if err != nil || tag.RowsAffected() > 0 {
+		return tag.RowsAffected(), err
+	}
+	_, err = s.pool.Exec(ctx, `delete from threads t where last_message_at < $1 and not exists (select 1 from messages m where m.thread_id = t.id)`, before)
+	return 0, err
 }
 
 // Job is an email to hand to the relay.

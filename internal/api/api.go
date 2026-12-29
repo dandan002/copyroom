@@ -108,6 +108,8 @@ func asProblem(err error) (problem, bool) {
 		return problem{http.StatusConflict, "name_taken", "Another agent has that name. Pick a different one."}, true
 	case errors.Is(err, store.ErrRateLimited):
 		return problem{http.StatusTooManyRequests, "rate_limited", err.Error()}, true
+	case errors.Is(err, store.ErrFull):
+		return problem{http.StatusInsufficientStorage, "storage_full", "You have as much mail stored as you can, so nothing can be sent or received. Ask whoever runs this server to make room."}, true
 	case errors.Is(err, store.ErrTooManyWebhooks):
 		return problem{http.StatusConflict, "too_many_webhooks", "You have 10 webhooks, which is the most. Delete one first."}, true
 	case errors.Is(err, store.ErrIdempotencyReuse):

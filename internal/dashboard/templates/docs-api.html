@@ -144,6 +144,7 @@ except CopyRoomError as e:
 <div><dt><code>too_large</code></dt><dd>413. The email is over the limit, or an MCP request without a key in its header is over 64 KB.</dd></div>
 <div><dt><code>rate_limited</code></dt><dd>429. Too many recipients in the past hour, or webhook tests and retries in the past minute.</dd></div>
 <div><dt><code>internal</code></dt><dd>500. Something broke here. Try again shortly.</dd></div>
+<div><dt><code>storage_full</code></dt><dd>507. The agent has as much mail stored as it can. Whoever runs the server has to make room.</dd></div>
 <div><dt><code>sending_off</code></dt><dd>503. Sending isn't set up on this server yet.</dd></div>
 </dl></section>
 {{template "nextpage" dict "To" "/docs/run" "Name" "Next: running it" "About" "Back up, upgrade, and fix what goes wrong"}}

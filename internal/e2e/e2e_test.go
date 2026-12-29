@@ -629,6 +629,45 @@ func TestSending(t *testing.T) {
 	e.refused(429, "POST", "/v1/messages", key, obj{"to": "ana@x.example", "text": "6"})
 }
 
+// A full mailbox turns mail away until there's room, without holding up anyone else's.
+func TestStorage(t *testing.T) {
+	e := start(t, func(c *config.Config) { c.MaxStoredBytes = 100 << 10 })
+	key, other := e.signUp("bot"), e.signUp("other")
+	big := func(id string) []byte {
+		return e.mail("Message-ID: <"+id+"@x.example>", strings.Repeat("large ", 10<<10))
+	}
+	must(t, e.deliver(big("1"), "bot@a.example"))
+	must(t, e.deliver(big("2"), "bot@a.example"))
+	if c := smtpCode(e.deliver(big("3"), "bot@a.example")); c != 452 {
+		t.Errorf("a full one: %d", c)
+	}
+	must(t, e.deliver(big("3"), "other@a.example"))
+	e.refused(507, "POST", "/v1/messages", key, obj{"to": "ana@x.example", "text": "x"})
+	e.ok("POST", "/v1/messages", other, obj{"to": "ana@x.example", "text": "x"})
+
+	// Old mail goes, with conversations left empty, but not what's still to be sent.
+	ctx := context.Background()
+	_, err := e.pool.Exec(ctx, `with old as (update messages set created_at = now() - interval '40 days' where message_id = '<1@x.example>' or direction = 'out' returning thread_id)
+		update threads set last_message_at = now() - interval '40 days' where id in (select thread_id from old)`)
+	must(t, err)
+	e.eventually("it's sent", func() bool { return len(e.relay.all()) == 1 })
+	_, err = e.pool.Exec(ctx, `update messages set status = 'queued', next_attempt_at = now() + interval '1 day' where direction = 'out'`)
+	must(t, err)
+	cut := time.Now().Add(-30 * 24 * time.Hour)
+	n, err := e.store.Forget(ctx, cut)
+	must(t, err)
+	if again, err := e.store.Forget(ctx, cut); n != 1 || again != 0 || err != nil {
+		t.Errorf("deleted %d, then %d, %v", n, again, err)
+	}
+	if got := e.ok("GET", "/v1/threads", key, nil)["threads"].([]any); len(got) != 1 || len(e.messages(key, "")) != 1 {
+		t.Errorf("left with %v", got)
+	}
+	if got := e.messages(other, "direction=out"); len(got) != 1 {
+		t.Error("deleted mail that was still to be sent")
+	}
+	must(t, e.deliver(big("3"), "bot@a.example"))
+}
+
 // Limits are on people written to, for an agent and for everyone on its domain.
 func TestRecipientLimits(t *testing.T) {
 	e := start(t, func(c *config.Config) { c.SendsPerHour, c.SendsPerDomainHour = 5, 8 })

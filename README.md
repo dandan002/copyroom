@@ -155,6 +155,8 @@ for an app running beside CopyRoom.
   `COPYROOM_SECRET_KEY` yourself.)
 - **Sending limits**: 200 recipients an hour for each agent and 1,000 for each domain, and 20 emails an hour in each
   conversation, so a stuck agent can't ruin your domain's reputation. Change them in `.env`.
+- **Storage**: 1 GB of mail for each agent, after which new mail is turned away. Raise `COPYROOM_STORAGE_MB`, or have old
+  mail deleted with `COPYROOM_KEEP_DAYS`, which is off unless you set it.
 - **Sender checks** need the sender's real IP address. Docker on Linux passes it on; Docker Desktop and some load
   balancers don't, and then SPF shows as `none` and forged mail is marked instead of refused.
 - **Your own reverse proxy**, in place of the one that comes with CopyRoom, goes in `COPYROOM_PROXY`, so that wrong

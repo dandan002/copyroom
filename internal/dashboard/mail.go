@@ -464,6 +464,6 @@ func (d *Dashboard) settings(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	return d.render(w, r, http.StatusOK, "settings", view{Nav: "settings", Title: "Settings", D: map[string]any{
-		"HasPassword": hash != nil, "MaxMB": d.cfg.MaxMessageBytes >> 20, "PerHour": d.cfg.SendsPerHour, "PerDomain": d.cfg.SendsPerDomainHour, "PerThread": d.cfg.SendsPerThreadHour, "Private": d.cfg.AllowPrivateWebhooks,
+		"HasPassword": hash != nil, "MaxMB": d.cfg.MaxMessageBytes >> 20, "PerHour": d.cfg.SendsPerHour, "PerDomain": d.cfg.SendsPerDomainHour, "StorageMB": int(d.cfg.MaxStoredBytes >> 20), "KeepDays": int(d.cfg.KeepFor.Hours() / 24), "PerThread": d.cfg.SendsPerThreadHour, "Private": d.cfg.AllowPrivateWebhooks,
 	}})
 }

@@ -106,13 +106,14 @@ type AgentRow struct {
 	Received    int        `db:"received"`
 	Sent        int        `db:"sent"`
 	Unread      int        `db:"unread"`
+	Stored      int        `db:"stored"`
 	LastAt      *time.Time `db:"last_at"`
 }
 
 const agentRows = `select a.id::text, a.domain_id::text, a.local_part || '@' || d.name as address, a.display_name, a.description, a.suspended_at, a.created_at,
-	coalesce(d.catch_all_agent_id = a.id, false) as catch_all, coalesce(m.received, 0)::int as received, coalesce(m.sent, 0)::int as sent, coalesce(m.unread, 0)::int as unread, m.last_at
+	coalesce(d.catch_all_agent_id = a.id, false) as catch_all, coalesce(m.received, 0)::int as received, coalesce(m.sent, 0)::int as sent, coalesce(m.unread, 0)::int as unread, coalesce(m.stored, 0)::bigint as stored, m.last_at
 	from agents a join domains d on d.id = a.domain_id left join (
-		select agent_id, count(*) filter (where direction = 'in') as received, count(*) filter (where direction = 'out') as sent, count(*) filter (where direction = 'in' and read_at is null) as unread, max(created_at) as last_at
+		select agent_id, count(*) filter (where direction = 'in') as received, count(*) filter (where direction = 'out') as sent, count(*) filter (where direction = 'in' and read_at is null) as unread, sum(size) as stored, max(created_at) as last_at
 		from messages where org_id = $1 group by agent_id) m on m.agent_id = a.id where a.org_id = $1 `
 
 func (s *Store) AgentRows(ctx context.Context, orgID string) ([]AgentRow, error) {

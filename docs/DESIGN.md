@@ -73,6 +73,8 @@ agent ──HTTPS──▶ API ─▶ write, sign ─▶ outbox ─────�
   Verified domains are checked again every hour. Getting no answer never counts as a missing record.
 - **When things overlap.** Workers can crash, or be so slow that another takes over. `spec/` models what happens then in
   TLA+, and `internal/e2e/orderings_test.go` runs the real code through every order of the same small cases.
+- **Storage** is limited for each agent. A full one gets a temporary no, since the sender then tries again for days. The
+  email that fills it is let in whatever its size, so the answer is the same before and after the email is sent.
 - **Logs** never have addresses, subjects or bodies.
 
 ## HIPAA

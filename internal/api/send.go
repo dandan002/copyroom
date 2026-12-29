@@ -243,7 +243,7 @@ func (a *API) queue(ctx context.Context, ag store.Agent, d draft) (store.Message
 	}
 	m, err := a.store.Queue(ctx, store.Queued{
 		Agent: ag, Out: o, Bcc: d.bcc, ThreadID: d.threadID, Raw: raw, IdempotencyKey: d.idempotencyKey, RequestHash: hash.Sum(nil),
-		PerHour: a.cfg.SendsPerHour, PerDomainHour: a.cfg.SendsPerDomainHour, PerThreadHour: a.cfg.SendsPerThreadHour,
+		PerHour: a.cfg.SendsPerHour, PerDomainHour: a.cfg.SendsPerDomainHour, PerThreadHour: a.cfg.SendsPerThreadHour, MaxStored: a.cfg.MaxStoredBytes,
 	})
 	if err != nil {
 		return none, err
