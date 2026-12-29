@@ -18,8 +18,8 @@ import (
 
 	"github.com/emersion/go-smtp"
 
-	"github.com/dandan002/mailsend/internal/netaddr"
-	"github.com/dandan002/mailsend/internal/store"
+	"github.com/dandan002/copyroom/internal/netaddr"
+	"github.com/dandan002/copyroom/internal/store"
 )
 
 const (

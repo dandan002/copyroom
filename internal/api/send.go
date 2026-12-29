@@ -15,9 +15,9 @@ import (
 
 	"golang.org/x/net/idna"
 
-	"github.com/dandan002/mailsend/internal/message"
-	"github.com/dandan002/mailsend/internal/secret"
-	"github.com/dandan002/mailsend/internal/store"
+	"github.com/dandan002/copyroom/internal/message"
+	"github.com/dandan002/copyroom/internal/secret"
+	"github.com/dandan002/copyroom/internal/store"
 )
 
 const maxRecipients = 50

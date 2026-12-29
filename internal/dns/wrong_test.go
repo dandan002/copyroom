@@ -6,8 +6,8 @@ import (
 	"net"
 	"testing"
 
-	"github.com/dandan002/mailsend/internal/config"
-	"github.com/dandan002/mailsend/internal/store"
+	"github.com/dandan002/copyroom/internal/config"
+	"github.com/dandan002/copyroom/internal/store"
 )
 
 type failing struct{ err error }

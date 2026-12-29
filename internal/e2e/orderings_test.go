@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dandan002/mailsend/internal/message"
-	"github.com/dandan002/mailsend/internal/store"
+	"github.com/dandan002/copyroom/internal/message"
+	"github.com/dandan002/copyroom/internal/store"
 )
 
 // These run the real store through every ordering of small cases, the ones spec/ checks on paper.

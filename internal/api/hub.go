@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/dandan002/mailsend/internal/store"
+	"github.com/dandan002/copyroom/internal/store"
 )
 
 // hub wakes agents waiting for mail.

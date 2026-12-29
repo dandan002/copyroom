@@ -24,10 +24,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/dandan002/mailsend/internal/config"
-	"github.com/dandan002/mailsend/internal/netaddr"
-	"github.com/dandan002/mailsend/internal/secret"
-	"github.com/dandan002/mailsend/internal/store"
+	"github.com/dandan002/copyroom/internal/config"
+	"github.com/dandan002/copyroom/internal/netaddr"
+	"github.com/dandan002/copyroom/internal/secret"
+	"github.com/dandan002/copyroom/internal/store"
 )
 
 const (
@@ -83,7 +83,7 @@ func CheckURL(raw string, allowPrivate bool) error {
 	return nil
 }
 
-var errPrivate = errors.New("that address is on a private network. Whoever runs this server can allow those with MAILSEND_ALLOW_PRIVATE_WEBHOOKS")
+var errPrivate = errors.New("that address is on a private network. Whoever runs this server can allow those with COPYROOM_ALLOW_PRIVATE_WEBHOOKS")
 
 type Sender struct {
 	store  *store.Store
@@ -253,7 +253,7 @@ func (s *Sender) deliver(ctx context.Context, job store.WebhookJob) (status int,
 		return 0, errors.New("the url can't be used")
 	}
 	r.Header.Set("Content-Type", "application/json")
-	r.Header.Set("User-Agent", "mailsend")
+	r.Header.Set("User-Agent", "copyroom")
 	r.Header.Set("webhook-id", job.ID)
 	r.Header.Set("webhook-timestamp", strconv.FormatInt(now.Unix(), 10))
 	r.Header.Set("webhook-signature", signature)

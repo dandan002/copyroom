@@ -1,5 +1,5 @@
 // Package dashboard is the web pages for whoever runs the server: setting it up, and seeing what goes in and out. The
-// pages are plain HTML made here, so there's nothing to build or run beside mailsend.
+// pages are plain HTML made here, so there's nothing to build or run beside CopyRoom.
 package dashboard
 
 import (
@@ -23,13 +23,13 @@ import (
 	"time"
 	_ "time/tzdata" // the container has no time zones of its own
 
-	"github.com/dandan002/mailsend/internal/api"
-	"github.com/dandan002/mailsend/internal/config"
-	"github.com/dandan002/mailsend/internal/dns"
-	"github.com/dandan002/mailsend/internal/outbound"
-	"github.com/dandan002/mailsend/internal/relay"
-	"github.com/dandan002/mailsend/internal/secret"
-	"github.com/dandan002/mailsend/internal/store"
+	"github.com/dandan002/copyroom/internal/api"
+	"github.com/dandan002/copyroom/internal/config"
+	"github.com/dandan002/copyroom/internal/dns"
+	"github.com/dandan002/copyroom/internal/outbound"
+	"github.com/dandan002/copyroom/internal/relay"
+	"github.com/dandan002/copyroom/internal/secret"
+	"github.com/dandan002/copyroom/internal/store"
 )
 
 //go:embed templates/*.html

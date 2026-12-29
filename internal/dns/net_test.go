@@ -45,10 +45,10 @@ func TestAsksTheDomainsOwnServers(t *testing.T) {
 		"acme.test":        {name: "acme.test", servers: []string{"127.0.0.1"}, found: time.Now()},
 	}}
 	ctx := context.Background()
-	if z, servers := n.Zone(ctx, "_mailsend.agents.acme.test"); z != "acme.test" || len(servers) != 1 {
+	if z, servers := n.Zone(ctx, "_copyroom.agents.acme.test"); z != "acme.test" || len(servers) != 1 {
 		t.Errorf("zone %s %v", z, servers)
 	}
-	if got, err := n.LookupTXT(ctx, "_mailsend.agents.acme.test"); err != nil || len(got) != 1 || got[0] != "onetwo" {
+	if got, err := n.LookupTXT(ctx, "_copyroom.agents.acme.test"); err != nil || len(got) != 1 || got[0] != "onetwo" {
 		t.Errorf("TXT %v %v", got, err)
 	}
 	if got, err := n.LookupMXHosts(ctx, "agents.acme.test"); err != nil || len(got) != 1 || got[0] != "mail.acme.test." {

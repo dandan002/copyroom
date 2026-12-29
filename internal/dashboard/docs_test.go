@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dandan002/mailsend/internal/config"
+	"github.com/dandan002/copyroom/internal/config"
 )
 
 func docsHandler() http.Handler {
@@ -89,12 +89,12 @@ func TestDocsMatchTheCode(t *testing.T) {
 	_, errs, _ := strings.Cut(api, `id="errors"`)
 	same(t, "error", every(`problem\{http\.\w+, "([a-z_]+)"`, code), every(`<code>([a-z_]+)</code>`, errs))
 
-	settings := slices.DeleteFunc(every(`"(MAILSEND_[A-Z_]+)"`, source(t, "../config/config.go")), func(s string) bool {
+	settings := slices.DeleteFunc(every(`"(COPYROOM_[A-Z_]+)"`, source(t, "../config/config.go")), func(s string) bool {
 		// The image and compose file take care of these.
-		return slices.Contains([]string{"MAILSEND_DATABASE_URL", "MAILSEND_DATA_DIR", "MAILSEND_HTTP_ADDR", "MAILSEND_SMTP_ADDR"}, s)
+		return slices.Contains([]string{"COPYROOM_DATABASE_URL", "COPYROOM_DATA_DIR", "COPYROOM_HTTP_ADDR", "COPYROOM_SMTP_ADDR"}, s)
 	})
 	_, said, _ := strings.Cut(run, `id="settings"`)
-	same(t, "setting", settings, every(`<code>(MAILSEND_[A-Z_]+)</code>`, said))
+	same(t, "setting", settings, every(`<code>(COPYROOM_[A-Z_]+)</code>`, said))
 	same(t, "setting", append(settings, "POSTGRES_PASSWORD"), every(`(?m)^#?([A-Z_]+)=`, source(t, "../../.env.example")))
 
 	if !strings.Contains(api, "up to 7 MB") || !strings.Contains(run, "1,234 emails an hour") {
@@ -118,7 +118,7 @@ func TestDocsLinks(t *testing.T) {
 				to = path
 			}
 			there, ok := pages[to]
-			if strings.HasPrefix(to, "/docs/mailsend.") {
+			if strings.HasPrefix(to, "/docs/copyroom.") {
 				w := httptest.NewRecorder()
 				docsHandler().ServeHTTP(w, httptest.NewRequest("GET", to, nil))
 				ok = w.Code == http.StatusOK && strings.Contains(w.Body.String(), `SERVER = "https://mail.a.example"`)
@@ -131,8 +131,8 @@ func TestDocsLinks(t *testing.T) {
 }
 
 func TestPassages(t *testing.T) {
-	got := passages("One\nline.\n\n  mailsend a\n  mailsend b\n\nEnd.\n")
-	if !slices.Equal(got, []passage{{false, "One line."}, {true, "mailsend a\nmailsend b"}, {false, "End."}}) {
+	got := passages("One\nline.\n\n  copyroom a\n  copyroom b\n\nEnd.\n")
+	if !slices.Equal(got, []passage{{false, "One line."}, {true, "copyroom a\ncopyroom b"}, {false, "End."}}) {
 		t.Errorf("got %+v", got)
 	}
 }

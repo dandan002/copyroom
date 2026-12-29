@@ -10,8 +10,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/dandan002/mailsend/internal/cli"
-	"github.com/dandan002/mailsend/internal/store"
+	"github.com/dandan002/copyroom/internal/cli"
+	"github.com/dandan002/copyroom/internal/store"
 )
 
 // docPage is one page of the docs, which are open to anyone and use this server's own address in what they say to type.
@@ -28,7 +28,7 @@ var docPages = []docPage{
 // docLang is a language the examples are in, and its client.
 type docLang struct{ ID, Name, Client string }
 
-var docLangs = []docLang{{"javascript", "JavaScript", "mailsend.mjs"}, {"python", "Python", "mailsend.py"}}
+var docLangs = []docLang{{"javascript", "JavaScript", "copyroom.mjs"}, {"python", "Python", "copyroom.py"}}
 
 // passage is a stretch of help: something to read, or something to type.
 type passage struct {

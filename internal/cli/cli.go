@@ -1,4 +1,4 @@
-// Package cli is email from a terminal: signing up for an address on a mailsend server anywhere, then reading, waiting
+// Package cli is email from a terminal: signing up for an address on a CopyRoom server anywhere, then reading, waiting
 // for and sending mail. It uses the same API as any agent.
 package cli
 
@@ -9,6 +9,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -35,7 +36,7 @@ type Terminal struct {
 func Standard() Terminal {
 	t := Terminal{In: os.Stdin, Out: os.Stdout, Err: os.Stderr, Env: os.Getenv, Width: 80}
 	if dir, err := os.UserConfigDir(); err == nil {
-		t.Dir = filepath.Join(dir, "mailsend")
+		t.Dir = accountsDir(dir)
 	}
 	t.PeopleIn, t.PeopleOut = term.IsTerminal(int(os.Stdin.Fd())), term.IsTerminal(int(os.Stdout.Fd()))
 	if w, _, err := term.GetSize(int(os.Stdout.Fd())); err == nil && w > 0 {
@@ -55,6 +56,17 @@ func Standard() Terminal {
 		return string(b), err
 	}
 	return t
+}
+
+// accountsDir is where addresses are kept, which for whoever signed in when this was called mailsend is where they are.
+func accountsDir(config string) string {
+	dir, old := filepath.Join(config, "copyroom"), filepath.Join(config, "mailsend")
+	if _, err := os.Stat(dir); errors.Is(err, fs.ErrNotExist) {
+		if _, err := os.Stat(old); err == nil {
+			return old
+		}
+	}
+	return dir
 }
 
 // unlessStopped waits for something that can't itself be interrupted, such as someone typing.
@@ -85,7 +97,7 @@ func (e Exit) Error() string { return fmt.Sprintf("exit status %d", int(e)) }
 // NoMail is what wait leaves with when none came.
 const NoMail Exit = 2
 
-var errSignedOut = errors.New("not signed in here yet; run: mailsend login https://mail.example.com")
+var errSignedOut = errors.New("not signed in here yet; run: copyroom login https://mail.example.com")
 
 type command struct {
 	usage    string
@@ -115,7 +127,7 @@ var Order = []string{"login", "inbox", "read", "thread", "wait", "send", "reply"
 func Usage() string {
 	var b strings.Builder
 	for _, name := range Order {
-		fmt.Fprintf(&b, "  mailsend %-34s %s\n", commands[name].usage, commands[name].about)
+		fmt.Fprintf(&b, "  copyroom %-34s %s\n", commands[name].usage, commands[name].about)
 	}
 	return b.String()
 }
@@ -150,7 +162,7 @@ func Docs() []Doc {
 func Help(name string) string {
 	d := Docs()[slices.Index(Order, name)]
 	var b strings.Builder
-	fmt.Fprintf(&b, "mailsend %s\n\n%s.\n", d.Usage, strings.ToUpper(d.About[:1])+d.About[1:])
+	fmt.Fprintf(&b, "copyroom %s\n\n%s.\n", d.Usage, strings.ToUpper(d.About[:1])+d.About[1:])
 	if d.More != "" {
 		fmt.Fprintf(&b, "\n%s\n", d.More)
 	}
@@ -186,7 +198,7 @@ func Run(ctx context.Context, t Terminal, args []string) error {
 		}
 	}
 	if err != nil {
-		return fmt.Errorf("%w\n\n  mailsend %s\n\nMore: mailsend help %s", err, cmd.usage, args[0])
+		return fmt.Errorf("%w\n\n  copyroom %s\n\nMore: copyroom help %s", err, cmd.usage, args[0])
 	}
 	c.args = rest
 	err = run(c)
@@ -249,20 +261,20 @@ func (p *paths) Set(v string) error { *p = append(*p, v); return nil }
 
 func (c *call) accounts() accounts { return accounts{c.Dir} }
 
-// account is who the command is for: whoever --as or MAILSEND_AS names, the key in MAILSEND_KEY, or whoever is signed
+// account is who the command is for: whoever --as or COPYROOM_AS names, the key in COPYROOM_KEY, or whoever is signed
 // in here.
 func (c *call) account() (account, error) {
 	as := c.as
 	if as == "" {
-		key, server := c.Env("MAILSEND_KEY"), c.Env("MAILSEND_URL")
+		key, server := c.Env("COPYROOM_KEY"), c.Env("COPYROOM_URL")
 		if key != "" && server == "" {
-			return account{}, errors.New("MAILSEND_KEY is set but MAILSEND_URL isn't; set it to the server's address, such as https://mail.example.com")
+			return account{}, errors.New("COPYROOM_KEY is set but COPYROOM_URL isn't; set it to the server's address, such as https://mail.example.com")
 		}
 		if key != "" {
 			server, err := serverURL(server)
 			return account{Server: server, Key: strings.TrimSpace(key)}, err
 		}
-		as = c.Env("MAILSEND_AS")
+		as = c.Env("COPYROOM_AS")
 	}
 	var err error
 	if as != "" {

@@ -71,7 +71,7 @@ func emit(ctx context.Context, tx pgx.Tx, agentID, messageID, event string) erro
 }
 
 func notifyWebhooks(ctx context.Context, tx pgx.Tx) error {
-	_, err := tx.Exec(ctx, `select pg_notify('mailsend_webhook', '')`)
+	_, err := tx.Exec(ctx, `select pg_notify('copyroom_webhook', '')`)
 	return err
 }
 

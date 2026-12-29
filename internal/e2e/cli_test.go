@@ -20,7 +20,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dandan002/mailsend/internal/cli"
+	"github.com/dandan002/copyroom/internal/cli"
 )
 
 // shell is a computer someone uses the command line on.
@@ -31,7 +31,7 @@ type shell struct {
 }
 
 func newShell(t *testing.T) *shell {
-	return &shell{t, filepath.Join(t.TempDir(), "mailsend"), map[string]string{}}
+	return &shell{t, filepath.Join(t.TempDir(), "copyroom"), map[string]string{}}
 }
 
 type buffer struct {
@@ -56,7 +56,7 @@ func (s *shell) run(args ...string) string {
 	s.t.Helper()
 	out, errs, err := s.try("", args...)
 	if err != nil {
-		s.t.Fatalf("mailsend %q: %v\n%s%s", args, err, out, errs)
+		s.t.Fatalf("copyroom %q: %v\n%s%s", args, err, out, errs)
 	}
 	return out
 }
@@ -64,7 +64,7 @@ func (s *shell) run(args ...string) string {
 func (s *shell) fails(want string, args ...string) {
 	s.t.Helper()
 	if out, _, err := s.try("", args...); err == nil || !strings.Contains(err.Error(), want) {
-		s.t.Errorf("mailsend %q: got %v, want %q\n%s", args, err, want, out)
+		s.t.Errorf("copyroom %q: got %v, want %q\n%s", args, err, want, out)
 	}
 }
 
@@ -222,11 +222,11 @@ func TestCommandLine(t *testing.T) {
 	if out := s.run("send", "billing@a.example", "--subject", "Between us", "Hi", "--as", "desk"); !strings.Contains(out, "from desk@a.example") {
 		t.Errorf("got %q", out)
 	}
-	s.env["MAILSEND_AS"] = "desk"
+	s.env["COPYROOM_AS"] = "desk"
 	if out := s.run("whoami"); out != "desk@a.example\n" {
 		t.Errorf("got %q", out)
 	}
-	delete(s.env, "MAILSEND_AS")
+	delete(s.env, "COPYROOM_AS")
 	s.run("use", "desk")
 	if out := s.run("whoami"); out != "desk@a.example\n" {
 		t.Errorf("got %q", out)
@@ -240,9 +240,9 @@ func TestCommandLine(t *testing.T) {
 	// Without signing in, from the environment alone.
 	key := e.signUp("cloud")
 	bare := newShell(t)
-	bare.env["MAILSEND_KEY"] = key
-	bare.fails("MAILSEND_URL", "whoami")
-	bare.env["MAILSEND_URL"] = e.url
+	bare.env["COPYROOM_KEY"] = key
+	bare.fails("COPYROOM_URL", "whoami")
+	bare.env["COPYROOM_URL"] = e.url
 	if out := bare.run("whoami"); out != "cloud@a.example\n" {
 		t.Errorf("got %q", out)
 	}

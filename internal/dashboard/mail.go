@@ -12,10 +12,10 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/dandan002/mailsend/internal/api"
-	"github.com/dandan002/mailsend/internal/message"
-	"github.com/dandan002/mailsend/internal/ops"
-	"github.com/dandan002/mailsend/internal/store"
+	"github.com/dandan002/copyroom/internal/api"
+	"github.com/dandan002/copyroom/internal/message"
+	"github.com/dandan002/copyroom/internal/ops"
+	"github.com/dandan002/copyroom/internal/store"
 )
 
 const perPage = 50
@@ -269,7 +269,7 @@ func (d *Dashboard) createInvite(w http.ResponseWriter, r *http.Request) error {
 		Text: text, Back: "/dashboard/agents",
 		Prompt: fmt.Sprintf("Read %s/llms.txt and sign up for an email address with join token %s", base, token),
 		Items: []secretItem{
-			{Label: "MCP", Value: "claude mcp add --transport http mailsend " + base + "/mcp", Block: true},
+			{Label: "MCP", Value: "claude mcp add --transport http copyroom " + base + "/mcp", Block: true},
 			{Label: "Then tell it", Value: "Get yourself an email address with join token " + token, Block: true},
 			{Label: "API", Value: fmt.Sprintf("curl -X POST %s/v1/agents -H 'Content-Type: application/json' \\\n  -d '{\"name\": \"billing-bot\", \"join_token\": \"%s\"}'", base, token), Block: true},
 			{Label: "Token", Value: token},
@@ -298,7 +298,7 @@ func (d *Dashboard) keyPage(w http.ResponseWriter, r *http.Request, title string
 		Items: []secretItem{
 			{Label: "Address", Value: address},
 			{Label: "Key", Value: key},
-			{Label: "MCP", Value: fmt.Sprintf("claude mcp add --transport http mailsend %s/mcp --header \"Authorization: Bearer %s\"", d.cfg.BaseURL, key), Block: true},
+			{Label: "MCP", Value: fmt.Sprintf("claude mcp add --transport http copyroom %s/mcp --header \"Authorization: Bearer %s\"", d.cfg.BaseURL, key), Block: true},
 		},
 	}})
 }

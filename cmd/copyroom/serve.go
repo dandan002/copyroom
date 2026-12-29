@@ -14,16 +14,16 @@ import (
 	"github.com/emersion/go-smtp"
 	"golang.org/x/net/netutil"
 
-	"github.com/dandan002/mailsend/internal/api"
-	"github.com/dandan002/mailsend/internal/config"
-	"github.com/dandan002/mailsend/internal/dashboard"
-	"github.com/dandan002/mailsend/internal/dns"
-	"github.com/dandan002/mailsend/internal/inbound"
-	"github.com/dandan002/mailsend/internal/outbound"
-	"github.com/dandan002/mailsend/internal/relay"
-	"github.com/dandan002/mailsend/internal/secret"
-	"github.com/dandan002/mailsend/internal/store"
-	"github.com/dandan002/mailsend/internal/webhook"
+	"github.com/dandan002/copyroom/internal/api"
+	"github.com/dandan002/copyroom/internal/config"
+	"github.com/dandan002/copyroom/internal/dashboard"
+	"github.com/dandan002/copyroom/internal/dns"
+	"github.com/dandan002/copyroom/internal/inbound"
+	"github.com/dandan002/copyroom/internal/outbound"
+	"github.com/dandan002/copyroom/internal/relay"
+	"github.com/dandan002/copyroom/internal/secret"
+	"github.com/dandan002/copyroom/internal/store"
+	"github.com/dandan002/copyroom/internal/webhook"
 )
 
 // Each may hold a whole email in memory.
@@ -83,7 +83,7 @@ func serve(ctx context.Context, cfg config.Config, st *store.Store, box *secret.
 			failed <- fmt.Errorf("smtp: %w", err)
 		}
 	}()
-	log.Info("mailsend is running", "http", cfg.HTTPAddr, "smtp", cfg.SMTPAddr, "url", cfg.BaseURL)
+	log.Info("CopyRoom is running", "http", cfg.HTTPAddr, "smtp", cfg.SMTPAddr, "url", cfg.BaseURL)
 
 	select {
 	case err = <-failed:

@@ -9,10 +9,10 @@ import (
 
 	"golang.org/x/net/idna"
 
-	"github.com/dandan002/mailsend/internal/api"
-	"github.com/dandan002/mailsend/internal/message"
-	"github.com/dandan002/mailsend/internal/secret"
-	"github.com/dandan002/mailsend/internal/store"
+	"github.com/dandan002/copyroom/internal/api"
+	"github.com/dandan002/copyroom/internal/message"
+	"github.com/dandan002/copyroom/internal/secret"
+	"github.com/dandan002/copyroom/internal/store"
 )
 
 func AddDomain(ctx context.Context, st *store.Store, box *secret.Box, org, name string) (store.Domain, error) {
@@ -29,7 +29,7 @@ func AddDomain(ctx context.Context, st *store.Store, box *secret.Box, org, name 
 		return store.Domain{}, err
 	}
 	d := store.Domain{
-		OrgID: org, Name: name, VerifyToken: secret.NewToken(""), DKIMSelector: "mailsend",
+		OrgID: org, Name: name, VerifyToken: secret.NewToken(""), DKIMSelector: "copyroom",
 		DKIMKeySealed: box.Seal(private, "dkim:"+name), DKIMPublic: public,
 	}
 	if err := st.AddDomain(ctx, d); err != nil {
