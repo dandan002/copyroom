@@ -19,7 +19,7 @@
   --edge: light-dark(rgb(20 24 34 / .1), rgb(0 0 0 / .5));
   --shade: light-dark(rgb(20 24 34 / .12), rgb(0 0 0 / .5));
   --outer: 24px; --inner: 18px; --corner: 12px;
-  --quick: 130ms; --move: 220ms; --out-soft: cubic-bezier(.22, 1, .36, 1);
+  --quick: 130ms; --move: 220ms; --slow: 480ms; --out-soft: cubic-bezier(.22, 1, .36, 1);
 }
 :root[data-theme=light] { color-scheme: light } :root[data-theme=dark] { color-scheme: dark }
 
@@ -104,6 +104,17 @@ button, .button { display: inline-flex; align-items: center; justify-content: ce
 
 footer { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; padding-block: 32px 40px; margin-top: clamp(80px, 10vw, 144px) !important; border-top: 1px solid var(--line); color: var(--muted); font-size: 15px } footer .brand { padding: 0; margin-right: auto } footer a:not(.brand) { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted) } footer p { flex-basis: 100%; font-size: 14px; line-height: 20px }
 
+/* Moving, softly: things rise a little as they first come into view, and what you press slides. */
+@keyframes rise { from { opacity: 0; transform: translateY(var(--from, 8px)) } } @keyframes grow { from { transform: scaleY(0) } } @keyframes fade { from { opacity: 0 } } @keyframes drift { 50% { transform: translateX(4px) } }
+.pitch > h1, .pitch p, .pitch .actions, .stage { animation: rise var(--slow) var(--out-soft) backwards } .pitch p { animation-delay: 40ms } .pitch .actions { animation-delay: 80ms } .stage { --from: 20px; animation-delay: 120ms; animation-duration: 800ms }
+.bars i::before, .bars i::after { transform-origin: 50% 100%; animation: grow var(--slow) calc(300ms + var(--i, 0) * 14ms) var(--out-soft) backwards }
+@media not print { .wait { opacity: 0 } } .rise { animation: rise var(--slow) calc(var(--i, 0) * 40ms) var(--out-soft) backwards }
+.tabs > .thumb { position: absolute; top: 3px; bottom: 3px; left: 0; width: var(--w); min-height: 0; padding: 0; translate: var(--x) 0; background: var(--capsule); box-shadow: 0 0 0 .5px var(--edge), 0 3px 10px -5px var(--shade); transition: translate var(--move) var(--out-soft), width var(--move) var(--out-soft) } .tabs > button { position: relative } .slides > [aria-selected=true] { background: none; box-shadow: none }
+.way.shown { animation: fade var(--move) var(--out-soft) }
+.arrows .icon { animation: drift 3.2s ease-in-out infinite } .arrows .icon + .icon { animation-direction: reverse; animation-delay: -1.6s }
+.copied .then { animation: pop var(--move) var(--out-soft) } @keyframes pop { from { opacity: 0; scale: .6 } }
+:root { interpolate-size: allow-keywords } details::details-content { height: 0; opacity: 0; overflow: clip; transition: height var(--move) var(--out-soft), opacity var(--move) var(--out-soft), content-visibility var(--move) allow-discrete } details[open]::details-content { height: auto; opacity: 1 }
+
 @media (max-width: 980px) {
   .ways, .post, .asked { grid-template-columns: minmax(0, 1fr) }
   .grid > li { grid-column: span 6 } .grid > :is(.big, .mid) { grid-column: 1 / -1 }
@@ -116,5 +127,5 @@ footer { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; pad
   .mail li { grid-template-columns: 16px minmax(0, 1fr) auto; gap: 0 12px } .mail b { grid-area: 1 / 2 } .mail i:last-child { grid-area: 1 / 3 } .mail span { grid-area: 2 / 2 } .mail i:first-of-type { grid-area: 2 / 3 }
   .grid > li { grid-column: 1 / -1; padding: 20px } .grid { gap: 12px } .code pre { font-size: 13px } :is(.box ul, .end) { grid-template-columns: minmax(0, 1fr) } details p { padding-right: 16px } .way { padding: 12px 14px 14px }
 }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto } .mail .new { animation: none } * { transition: none !important } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto } *, ::before, ::after { animation: none !important; transition: none !important } details::details-content { transition: none } }
 @media (prefers-reduced-transparency: reduce) { :root { --glass: var(--pane) } }
