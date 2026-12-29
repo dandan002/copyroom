@@ -19,7 +19,7 @@
   --edge: light-dark(rgb(20 24 34 / .1), rgb(0 0 0 / .5));
   --shade: light-dark(rgb(20 24 34 / .12), rgb(0 0 0 / .5));
   --outer: 24px; --inner: 18px; --corner: 12px;
-  --quick: 130ms; --move: 220ms; --slow: 480ms; --out-soft: cubic-bezier(.22, 1, .36, 1);
+  --quick: 130ms; --move: 220ms; --slow: 480ms; --load: 750ms; --out-soft: cubic-bezier(.22, 1, .36, 1);
 }
 :root[data-theme=light] { color-scheme: light } :root[data-theme=dark] { color-scheme: dark }
 
@@ -104,11 +104,14 @@ button, .button { display: inline-flex; align-items: center; justify-content: ce
 
 footer { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; padding-block: 32px 40px; margin-top: clamp(80px, 10vw, 144px) !important; border-top: 1px solid var(--line); color: var(--muted); font-size: 15px } footer .brand { padding: 0; margin-right: auto } footer a:not(.brand) { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted) } footer p { flex-basis: 100%; font-size: 14px; line-height: 20px }
 
-/* Moving, softly: things rise a little as they first come into view, and what you press slides. */
-@keyframes rise { from { opacity: 0; transform: translateY(var(--from, 8px)) } } @keyframes grow { from { transform: scaleY(0) } } @keyframes fade { from { opacity: 0 } } @keyframes drift { 50% { transform: translateX(4px) } }
-.pitch > h1, .pitch p, .pitch .actions, .stage { animation: rise var(--slow) var(--out-soft) backwards } .pitch p { animation-delay: 40ms } .pitch .actions { animation-delay: 80ms } .stage { --from: 20px; animation-delay: 120ms; animation-duration: 800ms }
-.bars i::before, .bars i::after { transform-origin: 50% 100%; animation: grow var(--slow) calc(300ms + var(--i, 0) * 14ms) var(--out-soft) backwards }
-@media not print { .wait { opacity: 0 } } .rise { animation: rise var(--slow) calc(var(--i, 0) * 40ms) var(--out-soft) backwards }
+/* Moving: the page builds itself as it loads, from the headline to the chart in the window. Further down, things rise as
+   they first come into view, and what you press slides. */
+@keyframes rise { from { opacity: 0; transform: translateY(var(--from, 28px)) scale(var(--size, 1)) } } @keyframes grow { from { transform: scaleY(0) } } @keyframes fade { from { opacity: 0 } } @keyframes drift { 50% { transform: translateX(4px) } }
+:is(.pitch > h1, .pitch p, .pitch .actions, .stage, .window > .side, .app > *) { animation: rise var(--load) var(--at, 0ms) var(--out-soft) backwards }
+.pitch > h1 { --from: 56px } .pitch p { --from: 40px; --at: 90ms } .pitch .actions { --from: 32px; --at: 180ms } .stage { --from: min(160px, 18vh); --at: 160ms; --load: 1s }
+.window > .side { --from: 0; --at: 420ms } .app > * { --size: .965 } .app > h3 { --at: 420ms } .app > h3 + .card { --at: 480ms } .app > h4 { --at: 580ms } .app > h4 + .card { --at: 640ms }
+.bars i::before, .bars i::after { transform-origin: 50% 100%; animation: grow var(--slow) calc(700ms + var(--i, 0) * 28ms) var(--out-soft) backwards }
+@media not print { .wait { opacity: 0 } } .rise { animation: rise var(--load) calc(var(--i, 0) * 80ms) var(--out-soft) backwards } .grid > .rise, .post.rise { --from: 40px; --size: .965 }
 .tabs > .thumb { position: absolute; top: 3px; bottom: 3px; left: 0; width: var(--w); min-height: 0; padding: 0; translate: var(--x) 0; background: var(--capsule); box-shadow: 0 0 0 .5px var(--edge), 0 3px 10px -5px var(--shade); transition: translate var(--move) var(--out-soft), width var(--move) var(--out-soft) } .tabs > button { position: relative } .slides > [aria-selected=true] { background: none; box-shadow: none }
 .way.shown { animation: fade var(--move) var(--out-soft) }
 .arrows .icon { animation: drift 3.2s ease-in-out infinite } .arrows .icon + .icon { animation-direction: reverse; animation-delay: -1.6s }

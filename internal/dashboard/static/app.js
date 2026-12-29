@@ -6,6 +6,9 @@
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   if (zone && !document.cookie.includes(`tz=${encodeURIComponent(zone)}`)) document.cookie = `tz=${encodeURIComponent(zone)}; path=/dashboard; max-age=31536000; samesite=lax`;
 
+  // Reloading by itself, the page only changes. move.js brings it in again when it's a person who reloads.
+  const reload = () => { try { sessionStorage.quiet = 1; } catch {} location.reload(); };
+
   const say = (text) => { const s = document.getElementById("said"); if (s) { s.textContent = ""; setTimeout(() => (s.textContent = text), 50); } };
 
   // A note is said once: not again when the page is reloaded.
@@ -37,12 +40,28 @@
     });
     for (const el of document.querySelectorAll(".app main > :not(.top, .title, dialog)")) {
       if (el.getBoundingClientRect().top < innerHeight) continue;
-      const a = el.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 480, easing: "cubic-bezier(.22, 1, .36, 1)", fill: "backwards" });
+      const a = el.animate([{ opacity: 0, transform: "translateY(28px)" }, { opacity: 1, transform: "none" }], { duration: 600, easing: "cubic-bezier(.22, 1, .36, 1)", fill: "backwards" });
       a.pause(); waiting.set(el, a); seen.observe(el);
     }
     // Paper has no scrolling.
     addEventListener("beforeprint", () => { for (const a of waiting.values()) a.finish(); waiting.clear(); });
   }
+
+  // A page that's slow to come is seen to be coming. Only links to pages are here: a download leaves you where you are.
+  const root = document.documentElement;
+  let slow;
+  const stay = () => { clearTimeout(slow); if (!root.classList.contains("waiting")) return; root.classList.remove("waiting", "away"); document.getElementById("main").ariaBusy = null; };
+  on("click", "nav a, .menu a, .brand, .back, .toolbar a, .list a, .pages a", (a, e) => {
+    if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target || a.origin !== location.origin || a.hash) return;
+    stay();
+    slow = setTimeout(() => {
+      root.classList.add("waiting"); root.classList.toggle("away", a.pathname !== location.pathname); document.getElementById("main").ariaBusy = "true"; say("Loading");
+      // If it never comes, this page is still good.
+      slow = setTimeout(stay, 20000);
+    }, 250);
+  });
+  addEventListener("keydown", (e) => { if (e.key === "Escape") stay(); });
+  addEventListener("pageshow", stay);
 
   // Asking first: what happens, and a button that says so.
   const sure = document.getElementById("sure");
@@ -73,7 +92,7 @@
       let c = { state: "failed", text: "Couldn't check. Try again." };
       try {
         const r = await fetch(`/dashboard/sending/checks/${li.dataset.check}`);
-        if (r.redirected) return location.reload();
+        if (r.redirected) return reload();
         if (r.ok) c = await r.json();
       } catch {}
       await seen;
@@ -203,7 +222,7 @@
       if (document.hidden) return setTimeout(look, 2000);
       try {
         const r = await fetch(poll.dataset.poll, { headers: { "X-Part": "records" } });
-        if (r.redirected || r.headers.get("X-Reload")) return location.reload();
+        if (r.redirected || r.headers.get("X-Reload")) return reload();
         if (r.ok) {
           const now = document.createElement("div"); now.innerHTML = await r.text();
           for (const a of [...poll.attributes]) now.setAttribute(a.name, a.value);

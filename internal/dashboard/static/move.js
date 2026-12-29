@@ -1,13 +1,10 @@
 // Going from a list to one of its things and back, the row and the title are the same thing, so one becomes the other.
 // Browsers that can't do this between pages just open the page. This runs before the page is drawn, so it's on its own.
 (() => {
-  // The chart draws itself once a visit, not every time it's passed.
-  try { if (location.pathname === "/dashboard" && !sessionStorage.seen) { sessionStorage.seen = 1; document.documentElement.classList.add("first"); } } catch {}
-
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   // The docs' website has a page for each language, and changing language is staying where you are.
   const place = (path) => path.replace(/^\/python(?=\/|$)/, "") || "/";
-  const path = (url) => { try { return new URL(url).pathname; } catch { return ""; } };
+  const path = (url) => { try { const u = new URL(url); return u.origin === location.origin ? u.pathname : ""; } catch { return ""; } };
   const row = (to) => [...document.querySelectorAll("li[data-href]")].find((r) => r.dataset.href === to)?.querySelector("a");
   const name = (other, transition) => {
     const it = row(other) || (other && other === document.querySelector(".back")?.getAttribute("href") ? document.querySelector("h1") : null);
@@ -17,12 +14,20 @@
   };
   const go = (other, transition) => { if (place(other) === place(location.pathname)) transition.types?.add("same"); else if (!still.matches) name(other, transition); };
 
-  // A page's parts arrive one by one when you come to it, but not when you go back to it, reload it, or do something on it.
-  const from = path(self.navigation?.activation?.from?.url || document.referrer), how = self.navigation?.activation?.navigationType || performance.getEntriesByType("navigation")[0]?.type;
-  if (!still.matches && !["reload", "traverse", "back_forward"].includes(how) && (!from || place(from) !== place(location.pathname))) {
-    const root = document.documentElement;
-    root.classList.add("arrive");
-    addEventListener("DOMContentLoaded", () => setTimeout(() => root.classList.remove("arrive"), 1200));
+  // What's kept for the visit: whether it's begun, and whether the page is reloading by itself.
+  const kept = (name, value) => { try { const was = sessionStorage[name]; if (value) sessionStorage[name] = value; else delete sessionStorage[name]; return was; } catch {} };
+  const begun = kept("seen", 1), quiet = kept("quiet");
+  const now = self.navigation?.activation, from = path(now?.from?.url || document.referrer), how = now?.navigationType || performance.getEntriesByType("navigation")[0]?.type;
+  const again = how === "reload", back = how === "traverse" || how === "back_forward";
+  // Opening the site, signing in and reloading bring in everything. After that only the page's parts arrive, one by one, and not
+  // when you go back to it or do something on it.
+  const fresh = again ? !quiet : !back && (from ? /^\/dashboard\/login/.test(from) : !!now || !begun);
+  const root = document.documentElement;
+  // The chart draws itself then, not every time it's passed.
+  if (fresh || !begun) root.classList.add("first");
+  if (!still.matches && (fresh || !again && !back && place(from) !== place(location.pathname))) {
+    root.classList.add("arrive"); if (fresh) root.classList.add("fresh");
+    addEventListener("DOMContentLoaded", () => setTimeout(() => root.classList.remove("arrive", "fresh"), 1400));
   }
 
   addEventListener("pageswap", (e) => { if (e.viewTransition) go(path(e.activation?.entry?.url), e.viewTransition); });
