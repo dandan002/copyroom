@@ -32,7 +32,7 @@
   --field: color-mix(in srgb, var(--ink) 24%, transparent);
 
   /* What's waiting shimmers, what arrives lands, what's settled holds still. */
-  --quick: 130ms; --move: 220ms; --slow: 480ms;
+  --quick: 130ms; --move: 220ms; --slow: 480ms; --load: 700ms;
   --out-soft: cubic-bezier(.22, 1, .36, 1);
 }
 * { box-sizing: border-box; min-width: 0 }
@@ -188,14 +188,29 @@ table { width: 100%; border-collapse: collapse } th, td { padding: 6px 0; text-a
 html:active-view-transition-type(same)::view-transition-new(main) { animation-name: fade }
 
 /* Arriving somewhere new, a page's parts come up one after another, 40ms apart, and so do a list's rows. move.js says when; the parts further down wait to be scrolled to. */
-.arrive :is(.app main > :not(.top, .title, dialog), .card) { animation: arrive var(--slow) calc(var(--nth) * 40ms) var(--out-soft) backwards } @keyframes arrive { from { opacity: 0; transform: translateY(8px) } }
+.arrive :is(.app main > :not(.top, .title, dialog), .card) { animation: arrive var(--slow) calc(var(--nth) * 40ms) var(--out-soft) backwards } @keyframes arrive { from { opacity: 0; transform: translateY(var(--from, 16px)) scale(var(--size, 1)) } }
 .arrive .list > li { animation: fade var(--slow) calc(var(--nth) * 40ms + 40ms) var(--out-soft) backwards }
 .arrive :is(main > *, .list > li) { --nth: 5 } .arrive .card, .arrive :is(main > *, .list > li):nth-child(1) { --nth: 0 } .arrive :is(main > *, .list > li):nth-child(2) { --nth: 1 } .arrive :is(main > *, .list > li):nth-child(3) { --nth: 2 } .arrive :is(main > *, .list > li):nth-child(4) { --nth: 3 } .arrive :is(main > *, .list > li):nth-child(5) { --nth: 4 }
 .arrive::view-transition-new(main) { animation-name: fade }
+/* Opening the site, or reloading it, builds all of it: the menu comes in from its edge, and the page rises further and slower. */
+.fresh .side { animation: enter var(--load) var(--out-soft) backwards } @keyframes enter { from { opacity: 0; transform: var(--edge-in, translateX(-24px)) } }
+.fresh :is(nav.bar, .foot) > * { animation: fade var(--slow) calc(120ms + var(--nth, 6) * 40ms) var(--out-soft) backwards } .fresh nav.bar > :nth-child(1) { --nth: 0 } .fresh nav.bar > :nth-child(2) { --nth: 1 } .fresh nav.bar > :nth-child(3) { --nth: 2 } .fresh nav.bar > :nth-child(4) { --nth: 3 } .fresh nav.bar > :nth-child(5) { --nth: 4 } .fresh nav.bar > :nth-child(6) { --nth: 5 }
+.fresh .top > * { animation: arrive var(--load) 60ms var(--out-soft) backwards }
+.fresh :is(.app main > :not(.top, .title, dialog), .card) { --from: 40px; --size: .98; animation-duration: var(--load); animation-delay: calc(120ms + var(--nth) * 80ms) } .fresh .list > li { animation-delay: calc(240ms + var(--nth) * 60ms) } .first.fresh .bars > div > span { animation-delay: calc(360ms + var(--i) * 24ms) }
+
+/* When the next page is slow to come, what's here turns into pulsing blocks in its own shape. app.js says when. The title stays if it's the same page, filtered. */
+.waiting main > :not(.top, .toolbar), .away .top { pointer-events: none }
+.waiting main :is(.list > li, .panel:not(.list)) > *, .waiting main .head a, .away :is(.top .actions, .toolbar > *) { visibility: hidden }
+.waiting main .list > li::before, .waiting main .panel:not(.list)::before { content: ""; position: absolute; inset: var(--row); max-height: 160px; border-radius: var(--s2); background: var(--line); animation: pulse 900ms calc(var(--nth, 0) * 100ms) ease-in-out infinite alternate both }
+.waiting main .panel:not(.list)::before { background: var(--wash) }
+.waiting main .list > li::before { inset: 50% auto auto var(--row); width: calc(62% - var(--nth, 0) * 5%); height: 14px; margin-top: -7px }
+.waiting main > :not(.top) :is(h2, p, dd, pre, ul):not(.panel *), .away :is(.top h1, .title > *) { width: fit-content; border-radius: var(--s2); color: transparent; background: var(--line); animation: pulse 900ms ease-in-out infinite alternate both } .waiting main > :not(.top) :is(h2, p, dd, pre, ul):not(.panel *) * { visibility: hidden }
+.waiting .list > li:nth-child(5n+2) { --nth: 1 } .waiting .list > li:nth-child(5n+3) { --nth: 2 } .waiting .list > li:nth-child(5n+4) { --nth: 3 } .waiting .list > li:nth-child(5n) { --nth: 4 }
+@keyframes pulse { from { opacity: .35 } }
 
 @media (max-width: 820px) {
   /* The page lines up with the bar, and everything you press is 44 tall. */
-  :root { --control: 44px } main { --pad: var(--s3) } .app { padding: 0 0 calc(88px + env(safe-area-inset-bottom)) } input, select { font-size: 16px } .body pre { font-size: 16px }
+  :root { --control: 44px } .side { --edge-in: translateY(32px) } main { --pad: var(--s3) } .app { padding: 0 0 calc(88px + env(safe-area-inset-bottom)) } input, select { font-size: 16px } .body pre { font-size: 16px }
   .side { --glass: light-dark(rgb(255 255 255 / .78), rgb(36 38 44 / .82)); --muted: light-dark(#4b505b, #b9bec8); inset: auto 12px calc(12px + env(safe-area-inset-bottom)); width: auto; max-width: 480px; margin-inline: auto; transition: opacity var(--quick) } .side .brand, .foot, nav .rest { display: none !important } body:has(dialog[open]) .side { opacity: 0; pointer-events: none }
   nav.bar { grid-template-columns: repeat(5, minmax(0, 1fr)) } nav.bar :is(a:not(.rest), .more) { display: flex !important; flex-direction: column; justify-content: center; gap: 3px; min-height: 52px; margin: 0; padding: 0; font-size: 11px; line-height: 14px }
   .docs .top .actions { display: flex } .docs section > p, .docs dd, .docs .list .main > p, .docs section > ul { font-size: 15px }
@@ -212,7 +227,7 @@ html:active-view-transition-type(same)::view-transition-new(main) { animation-na
 /* Less motion: things still change and fade, but nothing travels, grows or loops. */
 @media (prefers-reduced-motion: reduce) {
   @keyframes rise { from { opacity: 0 } } @keyframes grow { from { opacity: 0 } } @keyframes draw { from { opacity: 0 } } @keyframes settle { from { transform: none } }
-  .running .box .trace { animation: none } @keyframes mark { from { opacity: 0 } } @keyframes pop { from { transform: none } }
+  .waiting main *, .waiting main ::before { animation: none !important } .running .box .trace { animation: none } @keyframes mark { from { opacity: 0 } } @keyframes pop { from { transform: none } }
   .shimmer { animation: none; background: none; -webkit-text-fill-color: currentColor } button:active, .button:active { scale: none } .back:hover .icon, .list > li:hover > .icon:last-child { transform: none } details::details-content, summary { transition: none } .tip.glass { translate: none } .bars > div > span { transition: none } dialog.glass { --from: none } .menu { scale: none }
   ::view-transition-group(*) { animation: none }
 }
