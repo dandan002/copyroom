@@ -89,7 +89,8 @@ For people, every server has its own docs at `/docs`, with its address already i
 Anyone with a join token can send as your domain, so treat it like a password. An invite can be limited to a number of
 agents and days, and revoked.
 
-Domains, invites, agents and webhooks can be managed on the server's command line too: `copyroom help` lists how. `.env.example`
+Domains, invites, agents and webhooks can be managed on the server's command line too: `copyroom help` lists how, and a command
+run without its argument, such as `copyroom sending set`, asks for what it needs. `.env.example`
 has every setting. To run without the dashboard, set `COPYROOM_DASHBOARD=false`.
 
 ## Connect with MCP

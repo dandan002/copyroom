@@ -8,8 +8,6 @@ import (
 	"strings"
 	"time"
 	"unicode"
-
-	"golang.org/x/text/width"
 )
 
 // hidden is whether a character could change what a terminal shows rather than be shown: escape codes, and marks that
@@ -43,37 +41,6 @@ func safeJSON(raw []byte) []byte {
 		}
 	}
 	return out.Bytes()
-}
-
-// columns is how wide text is in a terminal.
-func columns(s string) int {
-	n := 0
-	for _, r := range s {
-		switch {
-		case unicode.In(r, unicode.Mn, unicode.Me, unicode.Cf):
-		case width.LookupRune(r).Kind() == width.EastAsianWide, width.LookupRune(r).Kind() == width.EastAsianFullwidth:
-			n += 2
-		default:
-			n++
-		}
-	}
-	return n
-}
-
-// fit cuts text to n columns, or pads it to them.
-func fit(s string, n int) string {
-	if w := columns(s); w <= n {
-		return s + strings.Repeat(" ", n-w)
-	}
-	cut, w := "", 0
-	for _, r := range s {
-		if w += columns(string(r)); w > n-1 {
-			break
-		}
-		cut += string(r)
-	}
-	cut += "…"
-	return cut + strings.Repeat(" ", max(0, n-columns(cut)))
 }
 
 func ago(t, now time.Time) string {

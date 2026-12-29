@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/dandan002/copyroom/internal/cli"
+	"github.com/dandan002/copyroom/internal/ui"
 )
 
 // shell is a computer someone uses the command line on.
@@ -43,7 +44,7 @@ func (b *buffer) Write(p []byte) (int, error) { b.mu.Lock(); defer b.mu.Unlock()
 func (b *buffer) String() string              { b.mu.Lock(); defer b.mu.Unlock(); return b.b.String() }
 
 func (s *shell) start(ctx context.Context, out, errs io.Writer, in string, args ...string) error {
-	return cli.Run(ctx, cli.Terminal{In: strings.NewReader(in), Out: out, Err: errs, Dir: s.dir, Env: func(k string) string { return s.env[k] }}, args)
+	return cli.Run(ctx, cli.Terminal{Terminal: ui.Terminal{In: strings.NewReader(in), Out: out, Err: errs}, Dir: s.dir, Env: func(k string) string { return s.env[k] }}, args)
 }
 
 func (s *shell) try(in string, args ...string) (out, errs string, err error) {

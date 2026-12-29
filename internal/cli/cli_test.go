@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/dandan002/copyroom/internal/ui"
 )
 
 func TestParse(t *testing.T) {
@@ -68,14 +70,6 @@ func TestSafe(t *testing.T) {
 	}
 	if strings.ContainsFunc(string(out), hidden) {
 		t.Errorf("JSON has what a terminal would act on: %q", out)
-	}
-}
-
-func TestFit(t *testing.T) {
-	for _, s := range []string{"", "short", "a much longer line than that", "日本語のとても長い件名です", "👋 hello 👋 hello 👋", "e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301"} {
-		if got := fit(s, 10); columns(got) != 10 {
-			t.Errorf("%q takes %d columns: %q", s, columns(got), got)
-		}
 	}
 }
 
@@ -220,7 +214,7 @@ func TestHelp(t *testing.T) {
 		t.Errorf("help lists %d of %d commands", len(Order), len(commands))
 	}
 	for _, name := range Order {
-		if h := Help(name); !strings.Contains(h, "copyroom "+commands[name].usage) || !strings.Contains(h, "--json") {
+		if h := Help(name, &ui.Terminal{Width: 80}); !strings.Contains(h, "copyroom "+commands[name].usage) || !strings.Contains(h, "--json") {
 			t.Errorf("%s: %s", name, h)
 		}
 	}

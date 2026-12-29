@@ -17,43 +17,21 @@ import (
 	"strings"
 	"time"
 
-	"golang.org/x/term"
+	"github.com/dandan002/copyroom/internal/ui"
 )
 
-// Terminal is what a command reads from and writes to.
+// Terminal is what a command reads from and writes to, and what it finds around it.
 type Terminal struct {
-	In       io.Reader
-	Out, Err io.Writer
-	Env      func(string) string
-	Dir      string // where signed-in addresses are kept
-	// People is whether someone is there to answer (In) or look (Out), rather than another program.
-	PeopleIn, PeopleOut bool
-	Width               int
-	Secret              func(context.Context) (string, error) // reads a line without showing it
+	ui.Terminal
+	Env func(string) string
+	Dir string // where signed-in addresses are kept
 }
 
 // Standard is the terminal this program was started from.
 func Standard() Terminal {
-	t := Terminal{In: os.Stdin, Out: os.Stdout, Err: os.Stderr, Env: os.Getenv, Width: 80}
+	t := Terminal{Terminal: ui.Standard(), Env: os.Getenv}
 	if dir, err := os.UserConfigDir(); err == nil {
 		t.Dir = accountsDir(dir)
-	}
-	t.PeopleIn, t.PeopleOut = term.IsTerminal(int(os.Stdin.Fd())), term.IsTerminal(int(os.Stdout.Fd()))
-	if w, _, err := term.GetSize(int(os.Stdout.Fd())); err == nil && w > 0 {
-		t.Width = w
-	}
-	t.Secret = func(ctx context.Context) (string, error) {
-		fd := int(os.Stdin.Fd())
-		was, err := term.GetState(fd)
-		if err != nil {
-			return "", err
-		}
-		b, err := unlessStopped(ctx, func() ([]byte, error) { return term.ReadPassword(fd) })
-		if ctx.Err() != nil {
-			term.Restore(fd, was) // or what's typed next wouldn't show
-		}
-		fmt.Fprintln(os.Stderr)
-		return string(b), err
 	}
 	return t
 }
@@ -67,26 +45,6 @@ func accountsDir(config string) string {
 		}
 	}
 	return dir
-}
-
-// unlessStopped waits for something that can't itself be interrupted, such as someone typing.
-func unlessStopped[T any](ctx context.Context, read func() (T, error)) (T, error) {
-	type result struct {
-		v   T
-		err error
-	}
-	done := make(chan result, 1)
-	go func() {
-		v, err := read()
-		done <- result{v, err}
-	}()
-	select {
-	case r := <-done:
-		return r.v, r.err
-	case <-ctx.Done():
-		var none T
-		return none, ctx.Err()
-	}
 }
 
 // Exit is a status to leave with when there's nothing more to say.
@@ -115,6 +73,8 @@ type call struct {
 	json bool
 	as   string
 	now  func() time.Time
+
+	began time.Time
 }
 
 // Has is whether a command is one of these.
@@ -123,13 +83,13 @@ func Has(name string) bool { _, ok := commands[name]; return ok }
 // Order is the commands as help lists them.
 var Order = []string{"login", "inbox", "read", "thread", "wait", "send", "reply", "save", "mark", "whoami", "use", "logout"}
 
-// Usage is a line for each command.
-func Usage() string {
-	var b strings.Builder
+// Usage is what each command takes and does, as help lists them.
+func Usage() [][2]string {
+	var out [][2]string
 	for _, name := range Order {
-		fmt.Fprintf(&b, "  copyroom %-34s %s\n", commands[name].usage, commands[name].about)
+		out = append(out, [2]string{commands[name].usage, commands[name].about})
 	}
-	return b.String()
+	return out
 }
 
 // Doc is all there is to say about one command.
@@ -159,16 +119,23 @@ func Docs() []Doc {
 }
 
 // Help is the same as text.
-func Help(name string) string {
+func Help(name string, t *ui.Terminal) string {
+	ink := t.Ink()
 	d := Docs()[slices.Index(Order, name)]
 	var b strings.Builder
-	fmt.Fprintf(&b, "copyroom %s\n\n%s.\n", d.Usage, strings.ToUpper(d.About[:1])+d.About[1:])
-	if d.More != "" {
-		fmt.Fprintf(&b, "\n%s\n", d.More)
-	}
-	b.WriteString("\n")
+	fmt.Fprintf(&b, "%s.\n\n%s\n  copyroom %s\n", strings.ToUpper(d.About[:1])+d.About[1:], ink.Bold("Usage"), d.Usage)
+	b.WriteString("\n" + ink.Bold("Options") + "\n")
 	for _, f := range d.Flags {
-		fmt.Fprintf(&b, "  %-24s %s\n", strings.TrimSpace("--"+f.Name+" "+f.Value), f.About)
+		t.Option(&b, "  ", strings.TrimSpace("--"+f.Name+" "+f.Value), f.About)
+	}
+	if d.More != "" {
+		b.WriteString("\n")
+		for l := range strings.SplitSeq(d.More, "\n") {
+			if strings.HasPrefix(l, "  copyroom ") {
+				l = ink.Blue(l)
+			}
+			b.WriteString(l + "\n")
+		}
 	}
 	return b.String()
 }
@@ -181,14 +148,14 @@ func common(fs *flag.FlagSet, c *call) {
 // Run runs a command. args starts with its name.
 func Run(ctx context.Context, t Terminal, args []string) error {
 	cmd := commands[args[0]]
-	c := &call{Terminal: t, ctx: ctx, now: time.Now}
+	c := &call{Terminal: t, ctx: ctx, now: time.Now, began: time.Now()}
 	fs := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	run := cmd.setup(fs)
 	common(fs, c)
 	rest, err := parse(fs, args[1:])
 	if errors.Is(err, flag.ErrHelp) {
-		fmt.Fprint(t.Out, Help(args[0]))
+		fmt.Fprint(t.Out, Help(args[0], &t.Terminal))
 		return nil
 	}
 	if err == nil && (len(rest) < cmd.min || cmd.max >= 0 && len(rest) > cmd.max) {
@@ -202,7 +169,7 @@ func Run(ctx context.Context, t Terminal, args []string) error {
 	}
 	c.args = rest
 	err = run(c)
-	if ctx.Err() != nil {
+	if ctx.Err() != nil || errors.Is(err, ui.ErrStopped) {
 		return Exit(130)
 	}
 	return err
@@ -296,9 +263,6 @@ func (c *call) client() (*client, error) {
 	return newClient(a.Server, a.Key), nil
 }
 
-// say tells whoever's watching something that isn't part of the output.
-func (c *call) say(format string, args ...any) { fmt.Fprintf(c.Err, format+"\n", args...) }
-
 func (c *call) print(format string, args ...any) { fmt.Fprintf(c.Out, format+"\n", args...) }
 
 func (c *call) printJSON(v any) {
@@ -309,38 +273,8 @@ func (c *call) printJSON(v any) {
 	fmt.Fprintf(c.Out, "%s\n", safeJSON(raw))
 }
 
-// style marks text up, for people who can see it.
-func (c *call) style(code, s string) string {
-	if !c.PeopleOut || c.Env("NO_COLOR") != "" || c.Env("TERM") == "dumb" {
-		return s
-	}
-	return "\x1b[" + code + "m" + s + "\x1b[0m"
-}
-
-func (c *call) bold(s string) string { return c.style("1", s) }
-func (c *call) dim(s string) string  { return c.style("2", s) }
-
-// ask asks whoever's there a yes or no question. No answer is no.
-func (c *call) ask(question string) bool {
-	fmt.Fprintf(c.Err, "%s [y/N] ", question)
-	a := strings.ToLower(strings.TrimSpace(c.readLine()))
-	return a == "y" || a == "yes"
-}
-
-// readLine reads no further than the end of the line, so what follows is still there.
+// readLine is a line from standard input, or nothing if there's none.
 func (c *call) readLine() string {
-	s, _ := unlessStopped(c.ctx, func() (string, error) {
-		var out []byte
-		b := make([]byte, 1)
-		for {
-			n, err := c.In.Read(b)
-			if n > 0 && b[0] == '\n' || err != nil {
-				return string(out), nil
-			}
-			if n > 0 {
-				out = append(out, b[0])
-			}
-		}
-	})
+	s, _ := c.ReadLine(c.ctx)
 	return s
 }

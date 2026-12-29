@@ -10,9 +10,6 @@ import (
 	"log/slog"
 	"os"
 	"strings"
-	"text/tabwriter"
-
-	"golang.org/x/term"
 
 	"github.com/dandan002/copyroom/internal/config"
 	"github.com/dandan002/copyroom/internal/dns"
@@ -20,32 +17,69 @@ import (
 	"github.com/dandan002/copyroom/internal/outbound"
 	"github.com/dandan002/copyroom/internal/relay"
 	"github.com/dandan002/copyroom/internal/store"
+	"github.com/dandan002/copyroom/internal/ui"
 )
 
 func (a *admin) setup(ctx context.Context, _ []string) error {
+	done := a.Wait("Checking")
 	s, err := ops.Progress(ctx, a.store, a.cfg, a.sending.Get(), &dns.Net{}, a.org)
+	done()
 	if err != nil {
 		return err
 	}
 	if a.json {
 		return printJSON(s)
 	}
+	if a.PeopleOut {
+		a.showSetup(s)
+		return nil
+	}
 	fmt.Printf("%s\n\n", s.URL)
 	next := ""
-	err = table("STEP\tDONE\tNOW", func(w *tabwriter.Writer) {
-		for _, step := range s.Steps {
-			done := "no"
-			if step.Done {
-				done = "yes"
-			}
-			fmt.Fprintf(w, "%s\t%s\t%s\n", step.Title, done, step.Now)
-			next = cmp.Or(next, step.Do)
+	var rows [][]string
+	for _, step := range s.Steps {
+		done := "no"
+		if step.Done {
+			done = "yes"
 		}
-	})
+		rows = append(rows, []string{step.Title, done, step.Now})
+		next = cmp.Or(next, step.Do)
+	}
+	a.Table([]string{"STEP", "DONE", "NOW"}, rows)
 	if next != "" {
 		fmt.Printf("\nNext: %s\n", next)
 	}
-	return err
+	return nil
+}
+
+// showSetup shows how far setting up has come, with the first thing that's left to do.
+func (a *admin) showSetup(s ops.Setup) {
+	a.Space()
+	a.Heading("CopyRoom setup")
+	a.Quiet("%s", s.URL)
+	a.Space()
+	var items []ui.Item
+	var next *ops.Step
+	for i, step := range s.Steps {
+		item := ui.Item{Mark: ui.Todo, Name: step.Title, Text: step.Now}
+		if step.Done {
+			item.Mark = ui.OK
+		} else if next == nil {
+			next, item.Mark = &s.Steps[i], ui.Next
+		}
+		items = append(items, item)
+	}
+	a.List(items)
+	a.Space()
+	if next == nil {
+		a.Done("Everything's set up")
+	} else if strings.HasPrefix(next.Do, "copyroom ") {
+		a.Quiet("Next:")
+		a.Command(next.Do)
+	} else {
+		a.Text("%s", next.Do)
+	}
+	a.Space()
 }
 
 func (a *admin) sendingSet(ctx context.Context, args []string) error {
@@ -53,8 +87,19 @@ func (a *admin) sendingSet(ctx context.Context, args []string) error {
 		return relay.ErrFromEnv
 	}
 	if args[0] != "direct" {
+		if a.Asks() {
+			if err := a.askOptions(ctx, args[0]); err != nil {
+				return err
+			}
+		}
+		// What's wrong with the rest is worth knowing before finding the password.
+		try := a.options
+		try.Pass = "x"
+		if _, err := relay.For(args[0], try); err != nil {
+			return err
+		}
 		var err error
-		if a.options.Pass, err = readSecret("Password"); err != nil {
+		if a.options.Pass, err = a.readSecret(ctx, passwordName(args[0], a.options.AWSSecret)); err != nil {
 			return err
 		}
 	}
@@ -63,8 +108,24 @@ func (a *admin) sendingSet(ctx context.Context, args []string) error {
 		return err
 	}
 	sender := outbound.New(a.cfg.Hostname, outbound.Direct{Self: a.cfg.SMTPAddr}, a.sending.Get, a.store, slog.New(slog.DiscardHandler))
-	if err := ops.SetSending(ctx, a.sending, sender, &dns.Net{}, a.cfg.Hostname, r); err != nil {
+	done := a.Wait("Testing the connection to " + through(r))
+	err = ops.SetSending(ctx, a.sending, sender, &dns.Net{}, a.cfg.Hostname, r)
+	done()
+	if err != nil {
 		return err
+	}
+	if a.PeopleOut {
+		a.Done("Mail now goes out through %s", through(r))
+		a.Space()
+		a.Quiet("The server starts using it within 15 seconds.")
+		if !r.Direct {
+			a.Text("If you haven't yet, add your domain there too, or it won't send for it.")
+		}
+		a.Space()
+		a.Quiet("The SPF record can differ from before. To see it:")
+		a.Command("copyroom domain check <domain>")
+		a.Space()
+		return nil
 	}
 	fmt.Printf("Mail now goes out through %s. The server starts using it within 15 seconds.\n", through(r))
 	if !r.Direct {
@@ -75,7 +136,7 @@ func (a *admin) sendingSet(ctx context.Context, args []string) error {
 }
 
 func (a *admin) sendingOff(ctx context.Context, _ []string) error {
-	return a.sending.Save(ctx, config.Relay{})
+	return a.did(a.sending.Save(ctx, config.Relay{}), "Sending is off. Agents can still get mail")
 }
 
 func through(r config.Relay) string {
@@ -89,12 +150,9 @@ var stdin = bufio.NewReader(io.LimitReader(os.Stdin, 64<<10))
 
 // readSecret takes a password from standard input, never from an argument, where other programs and the shell's history
 // would see it.
-func readSecret(what string) (string, error) {
-	if in := int(os.Stdin.Fd()); term.IsTerminal(in) {
-		fmt.Fprint(os.Stderr, what+" (it won't show): ")
-		b, err := term.ReadPassword(in)
-		fmt.Fprintln(os.Stderr)
-		return strings.TrimSpace(string(b)), err
+func (a *admin) readSecret(ctx context.Context, name string) (string, error) {
+	if a.Asks() {
+		return a.Secret(ctx, name, "")
 	}
 	line, err := stdin.ReadString('\n')
 	if err != nil && err != io.EOF {

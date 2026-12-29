@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 
 	"github.com/dandan002/copyroom/internal/cli"
@@ -15,81 +16,41 @@ import (
 	"github.com/dandan002/copyroom/internal/relay"
 	"github.com/dandan002/copyroom/internal/secret"
 	"github.com/dandan002/copyroom/internal/store"
+	"github.com/dandan002/copyroom/internal/ui"
 )
-
-const usage = `CopyRoom gives AI agents their own email addresses on a domain you control.
-
-Email, from any computer:
-
-%s
-copyroom help <command> says more about each. All of them take --json.
-
-Running a server, on the server itself:
-
-  copyroom serve                              run the server
-  copyroom dashboard                          make a link that signs you in to the dashboard, once
-
-  copyroom setup                              show what's set up and what to do next
-      [--json]
-
-  copyroom domain add <domain>                add a domain and show the DNS records it needs
-      [--anyway]                              even if it gets mail elsewhere, or can't be found
-  copyroom domain connect <domain>            add those records at Cloudflare, Vercel, DigitalOcean or Porkbun. The
-                                              provider's API token is read from standard input, and not kept
-  copyroom domain check <domain>              look those records up, and verify the domain if they're right
-      [--json], for domain add and connect too
-  copyroom domain list
-  copyroom domain catch-all <domain> <name>   send unclaimed addresses to one agent ("none" to stop)
-
-  copyroom sending set <service>              send through ses, resend, postmark, sendgrid, mailgun, other or direct,
-      [--user name] [--region us-east-1]      once a test connection works. The password is read from standard input
-      [--host name] [--port 587] [--tls starttls]
-      [--aws-secret]                          the password is an IAM user's secret access key, for ses
-  copyroom sending off
-
-  copyroom token create <domain>              make a join token agents sign up with
-      [--uses N] [--expires 24h] [--label text]
-  copyroom token list
-  copyroom token revoke <id>
-
-  copyroom agent list
-  copyroom agent create <address>             make an agent yourself, and show its key
-      [--display-name text]
-  copyroom agent suspend <address>            stop an agent at once
-  copyroom agent resume <address>
-  copyroom agent rotate-key <address>         replace an agent's key, and show the new one
-
-  copyroom webhook add <address> <url>        tell an app when an agent gets mail
-      [--events message.received,message.sent,message.failed]
-  copyroom webhook list <address>
-  copyroom webhook delete <address> <id>
-
-Those other than serve take --org <name>, for servers shared by several customers.
-Settings come from COPYROOM_* environment variables; see the README.
-`
 
 func main() {
 	config.AcceptOldNames()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if err := run(ctx, os.Args[1:]); err != nil {
+	t := ui.Standard()
+	if err := run(ctx, &t, os.Args[1:]); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
-			fmt.Printf(usage, cli.Usage())
+			fmt.Print(help(&t))
 			return
 		}
 		if status, ok := errors.AsType[cli.Exit](err); ok {
 			os.Exit(int(status))
 		}
-		fmt.Fprintln(os.Stderr, "copyroom:", err)
+		if ctx.Err() != nil || errors.Is(err, ui.ErrStopped) {
+			os.Exit(130)
+		}
+		t.Failed(err)
 		os.Exit(1)
 	}
 }
 
-func run(ctx context.Context, args []string) error {
+func run(ctx context.Context, t *ui.Terminal, args []string) error {
 	if len(args) == 0 || args[0] == "help" || args[0] == "-h" || args[0] == "--help" {
 		if len(args) == 2 && cli.Has(args[1]) {
-			fmt.Print(cli.Help(args[1]))
+			fmt.Print(cli.Help(args[1], t))
 			return nil
+		}
+		if len(args) > 1 {
+			if h := helpFor(strings.Join(args[1:], " "), t); h != "" {
+				fmt.Print(h)
+				return nil
+			}
 		}
 		return flag.ErrHelp
 	}
@@ -136,7 +97,7 @@ func run(ctx context.Context, args []string) error {
 		return serve(ctx, cfg, st, box, sending)
 	}
 
-	a := &admin{cfg: cfg, sending: sending, store: st, box: box}
+	a := &admin{Terminal: t, cfg: cfg, sending: sending, store: st, box: box}
 	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	fs.Usage = func() {}
 	org := fs.String("org", "default", "")
@@ -153,11 +114,18 @@ func run(ctx context.Context, args []string) error {
 			rest, args = append(rest, args[0]), args[1:]
 		}
 	}
-	if len(rest) != c.args {
-		return fmt.Errorf("%q takes %d argument(s), not %d; see copyroom help", cmd, c.args, len(rest))
-	}
 	if a.org, err = st.Org(ctx, *org); err != nil {
 		return err
+	}
+	if ask := asks[cmd]; ask != nil && len(rest) == 0 && c.args == 1 && t.Asks() && !a.json {
+		answer, err := ask(a, ctx)
+		if err != nil {
+			return err
+		}
+		rest = append(rest, answer)
+	}
+	if len(rest) != c.args {
+		return wrongArguments(cmd, c.args, rest)
 	}
 	return c.run(a, ctx, rest)
 }
