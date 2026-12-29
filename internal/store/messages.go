@@ -181,8 +181,9 @@ type Queued struct {
 	Raw            []byte
 	IdempotencyKey string
 	RequestHash    []byte
-	// Limits on sends in the past hour; 0 is none.
-	PerHour, PerThreadHour int
+	// PerHour and PerDomainHour are the most recipients in an hour, for the agent and for everyone on its domain, and
+	// PerThreadHour the most emails in one conversation. 0 is no limit.
+	PerHour, PerDomainHour, PerThreadHour int
 }
 
 // Queue puts an email in the outbox. With an idempotency key already used for the same request, it returns that one.
@@ -225,17 +226,29 @@ func (s *Store) Queue(ctx context.Context, q Queued) (Message, error) {
 		} else if _, err := tx.Exec(ctx, `update threads set last_message_at = now() where id = $1`, threadID); err != nil {
 			return err
 		}
+		rcpts := unique(o.To, o.Cc, q.Bcc)
 		var hour, threadHour int
-		if err := tx.QueryRow(ctx, `select count(*), count(*) filter (where thread_id::text = $2) from messages where agent_id = $1 and direction = 'out' and created_at > now() - interval '1 hour'`, q.Agent.ID, threadID).Scan(&hour, &threadHour); err != nil {
+		if err := tx.QueryRow(ctx, `select coalesce(sum(`+recipients+`), 0), count(*) filter (where m.thread_id::text = $2) from messages m where m.agent_id = $1 and m.direction = 'out' and m.created_at > now() - interval '1 hour'`, q.Agent.ID, threadID).Scan(&hour, &threadHour); err != nil {
 			return err
 		}
-		if q.PerHour > 0 && hour >= q.PerHour {
-			return fmt.Errorf("%w: %d emails an hour is the most this agent can send", ErrRateLimited, q.PerHour)
+		if q.PerHour > 0 && hour+len(rcpts) > q.PerHour {
+			return tooMany(q.PerHour, hour, "this agent can send to")
 		}
 		if q.PerThreadHour > 0 && threadHour >= q.PerThreadHour {
 			return fmt.Errorf("%w: %d emails an hour is the most for one conversation; check you're not answering another automatic sender", ErrRateLimited, q.PerThreadHour)
 		}
-		rcpts := unique(o.To, o.Cc, q.Bcc)
+		if q.PerDomainHour > 0 {
+			// Held until this is saved, so two agents can't both take what's left.
+			if _, err := tx.Exec(ctx, `select pg_advisory_xact_lock(hashtextextended('sending:' || $1, 0))`, q.Agent.DomainID); err != nil {
+				return err
+			}
+			if err := tx.QueryRow(ctx, `select coalesce(sum(`+recipients+`), 0) from messages m join agents a on a.id = m.agent_id where a.domain_id = $1 and m.direction = 'out' and m.created_at > now() - interval '1 hour'`, q.Agent.DomainID).Scan(&hour); err != nil {
+				return err
+			}
+			if hour+len(rcpts) > q.PerDomainHour {
+				return tooMany(q.PerDomainHour, hour, "all the agents on this domain can send to")
+			}
+		}
 		inReplyTo := []string{}
 		if o.InReplyTo != "" {
 			inReplyTo = append(inReplyTo, o.InReplyTo)
@@ -256,6 +269,13 @@ func (s *Store) Queue(ctx context.Context, q Queued) (Message, error) {
 		return Message{}, err
 	}
 	return s.Message(ctx, q.Agent.ID, id)
+}
+
+// recipients is how many people a message m is to.
+const recipients = `(select count(distinct r) from unnest(m.to_addrs || m.cc_addrs || m.bcc_addrs) r)`
+
+func tooMany(most, used int, who string) error {
+	return fmt.Errorf("%w: %d recipients an hour is the most %s, and %d are left", ErrRateLimited, most, who, max(0, most-used))
 }
 
 type Filter struct {
@@ -373,20 +393,23 @@ func (s *Store) Thread(ctx context.Context, agentID, id string) (Thread, error) 
 // Job is an email to hand to the relay.
 type Job struct {
 	ID       string   `db:"id"`
+	AgentID  string   `db:"agent_id"`
 	From     string   `db:"from_addr"`
 	Rcpts    []string `db:"pending_rcpts"`
 	Raw      []byte   `db:"raw"`
 	Attempts int      `db:"attempts"`
 }
 
-// Claim takes the next email due, or ErrNotFound. It's due again after ten minutes, in case this server stops midway.
-func (s *Store) Claim(ctx context.Context) (Job, error) {
+// Claim takes the next email due, or ErrNotFound, passing over those from busy agents or to anyone at busy domains. It's
+// due again after ten minutes, in case this server stops midway.
+func (s *Store) Claim(ctx context.Context, busyAgents, busyDomains []string) (Job, error) {
 	return one[Job](ctx, s, `update messages m set attempts = m.attempts + 1, next_attempt_at = now() + interval '10 minutes' from agents a
 		where a.id = m.agent_id and m.id = (
 			select q.id from messages q join agents qa on qa.id = q.agent_id
 			where q.status = 'queued' and q.next_attempt_at <= now() and qa.suspended_at is null
+				and q.agent_id <> all($1::uuid[]) and not exists (select 1 from unnest(q.pending_rcpts) r where lower(substring(r from '[^@]*$')) = any($2::text[]))
 			order by q.next_attempt_at for update of q skip locked limit 1)
-		returning m.id::text, m.from_addr, m.pending_rcpts, m.raw, m.attempts`)
+		returning m.id::text, m.agent_id::text, m.from_addr, m.pending_rcpts, m.raw, m.attempts`, list(busyAgents), list(busyDomains))
 }
 
 // Outcome is what happened when an email was handed to the relay. Recipients it doesn't mention are still to reach.

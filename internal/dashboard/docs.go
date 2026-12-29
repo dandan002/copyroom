@@ -83,7 +83,7 @@ func (d *Dashboard) docView(p docPage, lang docLang) view {
 		commands = append(commands, docCommand{c, passages(strings.ReplaceAll(c.More, "https://mail.example.com", d.cfg.BaseURL))})
 	}
 	return view{Nav: p.ID, Title: p.Title, Docs: docPages, D: map[string]any{
-		"Base": d.cfg.BaseURL, "Lang": lang.ID, "Client": lang.Client, "Langs": docLangs, "Commands": commands, "MaxMB": d.cfg.MaxMessageBytes >> 20, "PerHour": d.cfg.SendsPerHour, "PerThread": d.cfg.SendsPerThreadHour,
+		"Base": d.cfg.BaseURL, "Lang": lang.ID, "Client": lang.Client, "Langs": docLangs, "Commands": commands, "MaxMB": d.cfg.MaxMessageBytes >> 20, "PerHour": d.cfg.SendsPerHour, "PerDomain": d.cfg.SendsPerDomainHour, "PerThread": d.cfg.SendsPerThreadHour,
 	}}
 }
 

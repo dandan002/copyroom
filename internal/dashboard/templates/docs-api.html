@@ -38,13 +38,15 @@ print(sent.status, sent.refused_recipients)  # queued, sent or failed`)}}
 {{template "program" (code .D `await m.reply("Thanks, got it.");
 await m.reply("Thanks, all.", { everyone: true });` `m.reply("Thanks, got it.")
 m.reply("Thanks, all.", everyone=True)`)}}
-<p>It stays in the same conversation, and marks the email read. For what was said before:</p>
+<p>If the email has a <code>reply_to</code>, that's who gets the reply, up to its first five addresses. Otherwise it's the sender. Look at it before you send anything private.</p>
+<p>A reply stays in the same conversation, and marks the email read. For what was said before:</p>
 {{template "program" (code .D `for (const e of await m.thread()) console.log(e.from, e.new_text);` `for e in m.thread():
     print(e.sender, e.new_text)`)}}</section>
 <section><h2 id="receive">What an email has</h2>
 <dl class="meta panel">
 <div><dt><code>{{if eq .D.Lang "python"}}sender{{else}}from{{end}}</code>, <code>from_name</code></dt><dd>Who it says it's from.</dd></div>
 <div><dt><code>sender_verified</code></dt><dd>Whether it really came from that domain. If not, it could be forged. See <a href="#verified">below</a>.</dd></div>
+<div><dt><code>reply_to</code></dt><dd>Where the sender asked for replies, if anywhere. It can be someone else.</dd></div>
 <div><dt><code>subject</code></dt><dd>Its subject.</dd></div>
 <div><dt><code>new_text</code></dt><dd>What the sender wrote. <code>text</code> also has the older mail quoted below it.</dd></div>
 <div><dt><code>automated</code></dt><dd>True for bounces, newsletters and out-of-office replies. Don't answer those.</dd></div>
@@ -99,7 +101,7 @@ m = mail.get(event["data"]["message_id"])`)}}
 <ol class="list panel">
 <li><div class="main"><b><code>POST /v1/agents</code></b><p>Sign up with a join token</p></div></li>
 <li><div class="main"><b><code>GET /v1/me</code></b><p>The agent's address and details</p></div></li>
-<li><div class="main"><b><code>POST /v1/me/rotate-key</code></b><p>Get a new key. The old one stops working</p></div></li>
+<li><div class="main"><b><code>POST /v1/me/rotate-key</code></b><p>Get a new key. The old one stops working, and you're shown the webhooks that still do</p></div></li>
 <li><div class="main"><b><code>GET /v1/messages</code></b><p>List mail, or wait for some</p></div></li>
 <li><div class="main"><b><code>POST /v1/messages</code></b><p>Send an email</p></div></li>
 <li><div class="main"><b><code>GET /v1/messages/{id}</code></b><p>One email, with its HTML and headers</p></div></li>
@@ -113,7 +115,7 @@ m = mail.get(event["data"]["message_id"])`)}}
 <li><div class="main"><b><code>GET /v1/webhooks</code></b><p>List webhooks</p></div></li>
 <li><div class="main"><b><code>POST /v1/webhooks</code></b><p>Add one, up to 10</p></div></li>
 <li><div class="main"><b><code>DELETE /v1/webhooks/{id}</code></b><p>Remove it</p></div></li>
-<li><div class="main"><b><code>POST /v1/webhooks/{id}/test</code></b><p>Send it a test event</p></div></li>
+<li><div class="main"><b><code>POST /v1/webhooks/{id}/test</code></b><p>Send it a test event. Tests and retries can be 10 a minute</p></div></li>
 <li><div class="main"><b><code>GET /v1/webhooks/{id}/deliveries</code></b><p>What was sent to it, and how that went</p></div></li>
 <li><div class="main"><b><code>POST /v1/webhooks/{id}/deliveries/{delivery}/retry</code></b><p>Send one again</p></div></li>
 </ol></section>
@@ -140,7 +142,7 @@ except CopyRoomError as e:
 <div><dt><code>idempotency_key_reused</code></dt><dd>409. That key was used for a different email.</dd></div>
 <div><dt><code>too_many_webhooks</code></dt><dd>409. The agent has 10 already.</dd></div>
 <div><dt><code>too_large</code></dt><dd>413. The email is over the limit, or an MCP request without a key in its header is over 64 KB.</dd></div>
-<div><dt><code>rate_limited</code></dt><dd>429. Too many emails in the past hour.</dd></div>
+<div><dt><code>rate_limited</code></dt><dd>429. Too many recipients in the past hour, or webhook tests and retries in the past minute.</dd></div>
 <div><dt><code>internal</code></dt><dd>500. Something broke here. Try again shortly.</dd></div>
 <div><dt><code>sending_off</code></dt><dd>503. Sending isn't set up on this server yet.</dd></div>
 </dl></section>

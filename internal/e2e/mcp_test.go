@@ -3,6 +3,7 @@ package e2e
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"slices"
@@ -225,4 +226,26 @@ func TestMCPSize(t *testing.T) {
 		t.Errorf("of no stated length: %d", res.StatusCode)
 	}
 	e.connect("Bearer "+key).do("send_email", big)
+}
+
+// An agent sees where its answer will go, when that's not to the sender.
+func TestMCPReplyTo(t *testing.T) {
+	e := start(t, nil)
+	key := e.signUp("bot")
+	c := e.connect("Bearer " + key)
+	must(t, e.deliver(e.mail("To: bot@a.example\nMessage-ID: <1@x.example>\nReply-To: Ana@x.example", "usual"), "bot@a.example"))
+	var many []string
+	for i := range 40 {
+		many = append(many, fmt.Sprintf("p%d@y.example", i))
+	}
+	must(t, e.deliver(e.mail("To: bot@a.example\nMessage-ID: <2@x.example>\nReply-To: "+strings.Join(many, ", "), "crowd"), "bot@a.example"))
+	ms := c.do("check_mail", nil)["messages"].([]any)
+	if got := ms[0].(obj); got["reply_to"] != nil {
+		t.Errorf("the sender's own address is pointed out: %v", got)
+	}
+	to := ms[1].(obj)["reply_to"].([]any)
+	sent := c.do("reply", obj{"message_id": ms[1].(obj)["id"], "text": "x"})["to"].([]any)
+	if len(to) != 5 || !slices.Equal(to, sent) {
+		t.Errorf("said %v, and wrote to %v", to, sent)
+	}
 }

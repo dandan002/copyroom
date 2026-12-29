@@ -15,6 +15,7 @@ import (
 	"log/slog"
 	"mime"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"path"
 	"regexp"
@@ -26,6 +27,7 @@ import (
 	"github.com/dandan002/copyroom/internal/api"
 	"github.com/dandan002/copyroom/internal/config"
 	"github.com/dandan002/copyroom/internal/dns"
+	"github.com/dandan002/copyroom/internal/limit"
 	"github.com/dandan002/copyroom/internal/outbound"
 	"github.com/dandan002/copyroom/internal/relay"
 	"github.com/dandan002/copyroom/internal/secret"
@@ -58,7 +60,9 @@ type Dashboard struct {
 	log     *slog.Logger
 	pages   map[string]*template.Template
 	assets  map[string]asset
-	tries   tries
+	// tries slows down guessing the password. Counting each address by itself keeps a stranger from locking out whoever
+	// runs the server.
+	tries limit.Window[netip.Prefix]
 }
 
 type asset struct {
@@ -68,7 +72,7 @@ type asset struct {
 }
 
 func New(cfg config.Config, org string, sending *relay.Source, st *store.Store, box *secret.Box, a *api.API, resolver Resolver, sender *outbound.Sender, log *slog.Logger) *Dashboard {
-	d := &Dashboard{cfg: cfg, org: org, sending: sending, store: st, box: box, api: a, dns: resolver, sender: sender, log: log, pages: map[string]*template.Template{}, assets: map[string]asset{}}
+	d := &Dashboard{cfg: cfg, org: org, sending: sending, store: st, box: box, api: a, dns: resolver, sender: sender, log: log, pages: map[string]*template.Template{}, assets: map[string]asset{}, tries: limit.Window[netip.Prefix]{Max: 10, For: 15 * time.Minute}}
 	files, _ := fs.Glob(staticFiles, "static/*")
 	// The styles last, since they name other files, whose addresses change with their content.
 	css := slices.IndexFunc(files, func(f string) bool { return path.Ext(f) == ".css" })

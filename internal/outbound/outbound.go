@@ -21,8 +21,6 @@ import (
 	"github.com/dandan002/copyroom/internal/store"
 )
 
-const workers = 4
-
 // How long to wait after each failed try. After the last, the email has failed.
 var backoff = []time.Duration{time.Minute, 5 * time.Minute, 15 * time.Minute, time.Hour, 3 * time.Hour, 6 * time.Hour, 12 * time.Hour}
 
@@ -37,6 +35,7 @@ type Sender struct {
 	wake   chan struct{}
 	// roots are the certificates to trust, or nil for the system's.
 	roots *x509.CertPool
+	turns turns
 }
 
 func New(hostname string, direct Direct, relay func() config.Relay, st *store.Store, log *slog.Logger) *Sender {
@@ -100,10 +99,13 @@ func (s *Sender) Run(ctx context.Context) {
 
 func (s *Sender) next(ctx context.Context) bool {
 	// Mail waits until there's somewhere to send it.
-	if !s.relay().Enabled() {
+	relay := s.relay()
+	if !relay.Enabled() {
 		return false
 	}
-	job, err := s.store.Claim(ctx)
+	job, done, err := s.turns.take(relay.Direct, func(agents, domains []string) (store.Job, error) {
+		return s.store.Claim(ctx, agents, domains)
+	})
 	if errors.Is(err, store.ErrNotFound) {
 		return false
 	}
@@ -113,11 +115,12 @@ func (s *Sender) next(ctx context.Context) bool {
 		}
 		return false
 	}
+	defer done()
 	// Stopping the server shouldn't leave it unknown whether this one went.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Minute)
 	defer cancel()
 	send := s.send
-	if s.relay().Direct {
+	if relay.Direct {
 		send = s.deliver
 	}
 	res, retry := send(ctx, job)

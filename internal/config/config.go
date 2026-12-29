@@ -26,8 +26,11 @@ type Config struct {
 	Relay Relay
 
 	MaxMessageBytes int64
-	// SendsPerHour and SendsPerThreadHour stop a runaway agent, or two auto-repliers answering each other. 0 is no limit.
+	// SendsPerHour is the most recipients an agent can send to in an hour, and SendsPerDomainHour all those on a domain.
+	// SendsPerThreadHour is the most emails in a conversation. They stop a runaway agent, or two auto-repliers answering
+	// each other. 0 is no limit.
 	SendsPerHour       int
+	SendsPerDomainHour int
 	SendsPerThreadHour int
 	// AllowPrivateWebhooks lets webhooks use http and addresses on private networks, for apps running beside CopyRoom.
 	AllowPrivateWebhooks bool
@@ -153,6 +156,7 @@ func FromEnv() (Config, error) {
 		{"COPYROOM_RELAY_PORT", 587, &c.Relay.Port},
 		{"COPYROOM_MAX_MESSAGE_MB", 25, &maxMB},
 		{"COPYROOM_SENDS_PER_HOUR", 200, &c.SendsPerHour},
+		{"COPYROOM_SENDS_PER_DOMAIN_HOUR", 1000, &c.SendsPerDomainHour},
 		{"COPYROOM_SENDS_PER_THREAD_HOUR", 20, &c.SendsPerThreadHour},
 	} {
 		v, err := strconv.Atoi(env(n.name, strconv.Itoa(n.def)))

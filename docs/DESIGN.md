@@ -55,7 +55,7 @@ agent ──HTTPS──▶ API ─▶ write, sign ─▶ outbox ─────�
   separately. If the server dies in the instant between the relay taking an email and that being recorded, it's sent
   twice rather than not at all.
 - **Without a relay**, each recipient's domain is looked up and delivered to at the same time, so a slow one doesn't hold
-  up the rest. It's encrypted if the other server offers that, and sent anyway if not. Certificates aren't checked, since
+  up the rest. Sixteen emails go at once, and no agent or domain can have more than four of them. It's encrypted if the other server offers that, and sent anyway if not. Certificates aren't checked, since
   many mail servers sign their own. Private addresses are refused, as for webhooks, and mail for this server is brought
   straight to its own SMTP port. The dashboard turns this on only once port 25 is open and reverse DNS is right.
 - **MCP** is served at `/mcp` by the same program, over the same code as the REST API. It keeps nothing between requests.

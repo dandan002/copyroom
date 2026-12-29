@@ -59,7 +59,7 @@ func TestTwoWorkersEveryWay(t *testing.T) {
 					must(t, err)
 					jobs := [2]store.Job{}
 					for i := range jobs {
-						jobs[i], err = st.Claim(ctx)
+						jobs[i], err = st.Claim(ctx, nil, nil)
 						must(t, err)
 						_, err = pool.Exec(ctx, `update messages set next_attempt_at = now() where id = $1`, m.ID)
 						must(t, err)

@@ -280,6 +280,16 @@ func (a *admin) agentRotateKey(ctx context.Context, args []string) error {
 			return err
 		}
 		fmt.Printf("%s\n\nThe key is shown only now, and the old one has stopped working.\n", key)
+		hooks, err := a.store.Webhooks(ctx, id)
+		if err != nil {
+			return fmt.Errorf("the key was replaced, but its webhooks can't be listed: %w", err)
+		}
+		if len(hooks) > 0 {
+			fmt.Printf("\nThese webhooks still work. Remove any you don't recognise with copyroom webhook delete %s <id>:\n\n", args[0])
+			for _, h := range hooks {
+				fmt.Printf("%s  %s\n", h.ID, h.URL)
+			}
+		}
 		return nil
 	})
 }
