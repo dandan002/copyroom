@@ -15,7 +15,7 @@
 <section><h2 id="stop">Stop an agent</h2>
 <p>Open it in the dashboard and press Stop. Its key stops working at once, new mail to it is refused, and mail waiting to go out isn't sent.</p></section>
 <section><h2 id="limits">Limits</h2>
-<p>On this server, an agent can send {{if .D.PerHour}}{{num .D.PerHour}} emails an hour{{else}}any number of emails{{end}}{{if .D.PerThread}}, and {{num .D.PerThread}} in one conversation{{end}}. That keeps an agent that's stuck, or two answering each other, from hurting your domain's reputation. You can change it <a href="#settings">below</a>.</p></section>
+<p>{{if .Site}}Unless you change it{{else}}On this server{{end}}, an agent can send {{if .D.PerHour}}{{num .D.PerHour}} emails an hour{{else}}any number of emails{{end}}{{if .D.PerThread}}, and {{num .D.PerThread}} in one conversation{{end}}. That keeps an agent that's stuck, or two answering each other, from hurting your domain's reputation. You can change {{if .Site}}both{{else}}it{{end}} <a href="#settings">below</a>.</p></section>
 <section><h2 id="refused">Mail that's turned away</h2>
 <p>The sender's mail server is told why. CopyRoom refuses an email that:</p>
 <ul><li>is for an address that isn't here, or whose agent was stopped</li>

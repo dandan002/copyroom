@@ -208,6 +208,7 @@ type view struct {
 	Host, BaseURL string
 	SignedIn      bool
 	Docs          []docPage // the docs' own menu, on their pages
+	Site          string    // this page's address, when it's on the docs' own website and not a server's
 }
 
 // notes are what a page can be asked to say with ?ok=, so an address can't put words in it.
@@ -232,11 +233,6 @@ func (d *Dashboard) render(w http.ResponseWriter, r *http.Request, status int, n
 	if v.Note == "" {
 		v.Note = notes[r.URL.Query().Get("ok")]
 	}
-	t, err := d.pages[name].Clone()
-	if err != nil {
-		return err
-	}
-	var buf bytes.Buffer
 	part := "layout"
 	if r.Header.Get("X-Part") != "" {
 		part = r.Header.Get("X-Part")
@@ -244,13 +240,24 @@ func (d *Dashboard) render(w http.ResponseWriter, r *http.Request, status int, n
 			part = "layout"
 		}
 	}
-	if err := t.Funcs(d.funcs(zoneOf(r))).ExecuteTemplate(&buf, part, v); err != nil {
+	page, err := d.execute(name, part, zoneOf(r), v)
+	if err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
-	w.Write(buf.Bytes())
+	w.Write(page)
 	return nil
+}
+
+func (d *Dashboard) execute(name, part string, zone *time.Location, v view) ([]byte, error) {
+	t, err := d.pages[name].Clone()
+	if err != nil {
+		return nil, err
+	}
+	var buf bytes.Buffer
+	err = t.Funcs(d.funcs(zone)).ExecuteTemplate(&buf, part, v)
+	return buf.Bytes(), err
 }
 
 func done(w http.ResponseWriter, r *http.Request, to, note string) error {

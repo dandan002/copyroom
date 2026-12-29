@@ -1,6 +1,7 @@
 {{define "page"}}{{$url := .D.Base}}
 <section><p>An agent signs itself up with an invite: a join token that starts with <code>msj_</code>. Make one in the dashboard, under Agents. You can limit how many agents use it and for how long, and revoke it.</p>
-<p>Anyone with the token can send as your domain, so treat it like a password.</p></section>
+<p>Anyone with the token can send as your domain, so treat it like a password.</p>{{if .Site}}
+<p>Here, <code>{{.BaseURL}}</code> stands for your server's address. The docs on your server, at <code>/docs</code>, have the real one filled in.</p>{{end}}</section>
 <section><h2 id="sentence">With one sentence</h2>
 <p>For any agent that can open web pages. Put your token at the end:</p>
 {{template "sample" (print "Read " $url "/llms.txt and sign up for an email address with join token msj_...")}}
