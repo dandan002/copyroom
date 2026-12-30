@@ -44,6 +44,9 @@ if ! why=$(docker info 2>&1 >/dev/null); then
 	esac
 fi
 docker compose version >/dev/null 2>&1 || stop "Docker Compose isn't installed" "On Ubuntu: sudo apt-get install -y docker-compose-v2"
+case $(docker compose version --short 2>/dev/null | tr -d v) in
+1.* | 2.[0-9].* | 2.1[0-9].* | 2.2[0-3].*) stop "Docker Compose is too old" "CopyRoom needs 2.24 or newer. Update Docker, then run this again." ;;
+esac
 
 setting() { [ ! -f .env ] || sed -n "s/^[[:space:]]*$1=//p" .env | tail -n 1 | tr -d "\"'\r"; }
 set_env() {
@@ -138,7 +141,8 @@ else
 	check --name --wait "$wait" || { [ $? -ne 130 ] || exit 130; again; }
 fi
 
-if [ -z "$had" ]; then
+# It may only be there by its old name, MAILSEND_HOSTNAME.
+if [ "$(setting COPYROOM_HOSTNAME)" != "$name" ]; then
 	if [ -f .env ]; then
 		sed '/^[[:space:]]*COPYROOM_HOSTNAME=/d' .env >.env.new && cat .env.new >.env && rm .env.new
 	fi
