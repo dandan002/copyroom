@@ -24,10 +24,18 @@ const (
 	minPassword     = 10
 )
 
-func (d *Dashboard) secure() bool { return strings.HasPrefix(d.cfg.BaseURL, "https://") }
+// secure is whether the session cookie needs https. Not when the browser is on the server itself at http://localhost, as
+// it says when signing in, since some browsers won't keep such a cookie there. A proxy can change the Host, but not that.
+func (d *Dashboard) secure(r *http.Request) bool {
+	if !strings.HasPrefix(d.cfg.BaseURL, "https://") {
+		return false
+	}
+	o, err := url.Parse(r.Header.Get("Origin"))
+	return err != nil || o.Scheme != "http" || netaddr.LocalBase(&http.Request{Host: o.Host}) == ""
+}
 
-func (d *Dashboard) cookieName() string {
-	if d.secure() {
+func (d *Dashboard) cookieName(r *http.Request) string {
+	if d.secure(r) {
 		return "__Host-copyroom"
 	}
 	return "copyroom"
@@ -35,13 +43,26 @@ func (d *Dashboard) cookieName() string {
 
 // session is the hash of the reader's session, and whether they're signed in.
 func (d *Dashboard) session(r *http.Request) ([]byte, bool) {
-	c, err := r.Cookie(d.cookieName())
-	if err != nil {
-		return nil, false
+	// On the server itself, the cookie may be either, and one left from before can't be allowed to hide the other.
+	names := []string{"__Host-copyroom"}
+	if netaddr.LocalBase(r) != "" || !strings.HasPrefix(d.cfg.BaseURL, "https://") {
+		names = append(names, "copyroom")
 	}
-	hash := secret.Hash(c.Value)
-	ok, err := d.store.HasSession(r.Context(), hash)
-	return hash, err == nil && ok
+	var first []byte
+	for _, name := range names {
+		c, err := r.Cookie(name)
+		if err != nil {
+			continue
+		}
+		hash := secret.Hash(c.Value)
+		if ok, err := d.store.HasSession(r.Context(), hash); err == nil && ok {
+			return hash, true
+		}
+		if first == nil {
+			first = hash
+		}
+	}
+	return first, false
 }
 
 func (d *Dashboard) signedIn(fn page) page {
@@ -63,7 +84,7 @@ func (d *Dashboard) signIn(w http.ResponseWriter, r *http.Request) error {
 	if err := d.store.AddSession(r.Context(), secret.Hash(token), time.Now().Add(sessionFor)); err != nil {
 		return err
 	}
-	http.SetCookie(w, &http.Cookie{Name: d.cookieName(), Value: token, Path: "/", MaxAge: int(sessionFor.Seconds()), HttpOnly: true, Secure: d.secure(), SameSite: http.SameSiteLaxMode})
+	http.SetCookie(w, &http.Cookie{Name: d.cookieName(r), Value: token, Path: "/", MaxAge: int(sessionFor.Seconds()), HttpOnly: true, Secure: d.secure(r), SameSite: http.SameSiteLaxMode})
 	return nil
 }
 
@@ -148,7 +169,7 @@ func (d *Dashboard) logout(w http.ResponseWriter, r *http.Request) error {
 	if err := d.store.DeleteSession(r.Context(), hash); err != nil {
 		return err
 	}
-	http.SetCookie(w, &http.Cookie{Name: d.cookieName(), Path: "/", MaxAge: -1, HttpOnly: true, Secure: d.secure(), SameSite: http.SameSiteLaxMode})
+	http.SetCookie(w, &http.Cookie{Name: d.cookieName(r), Path: "/", MaxAge: -1, HttpOnly: true, Secure: d.secure(r), SameSite: http.SameSiteLaxMode})
 	return done(w, r, "/dashboard/login", "")
 }
 

@@ -130,6 +130,7 @@ check() {
 }
 again() {
 	say "Once that's fixed, run this again: $blue$as./setup.sh$off" >&2
+	quiet "If you've checked from outside your network that it's reachable: $as./setup.sh --anyway" >&2
 	exit 1
 }
 # A certificate can only be made once the name points here.
@@ -158,7 +159,7 @@ if [ -n "$own_web" ]; then
 	quiet "from https://$name to http://127.0.0.1:$(p=$(setting COPYROOM_HTTP_PORT); echo "${p:-8080}"), allowing requests that take 60 seconds"
 fi
 # After a while of failing, it only tries for a certificate now and then.
-if [ -n "$https_ran" ] && ! check >/dev/null 2>&1; then
+if [ -n "$https_ran" ] && check --json 2>/dev/null | grep -q '"id":"https","title":"[^"]*","done":false'; then
 	work "Starting https again" dc restart https
 fi
 if [ -n "$anyway" ]; then
@@ -176,10 +177,27 @@ if ! out=$(dc exec -T copyroom copyroom sending check </dev/null 2>/dev/null); t
 fi
 
 link=$(dc exec -T copyroom copyroom dashboard </dev/null | head -n 1)
+# Most home routers don't pass on connections to their own address from inside, so this computer may not reach its own
+# name, though the internet can. It can always reach CopyRoom itself.
+web=$(setting COPYROOM_HTTP_PORT)
+web=${web:-8080}
+here=
+if command -v curl >/dev/null && ! curl -fsS -m 10 -o /dev/null "https://$name/healthz" 2>/dev/null &&
+	curl -fsS -m 5 -o /dev/null "http://127.0.0.1:$web/healthz" 2>/dev/null; then
+	here="http://localhost:$web"
+fi
 did "CopyRoom is running at https://$name"
 echo
 say "Open its dashboard with this link, which works once:"
 copy "$link"
+if [ -n "$here" ]; then
+	echo
+	say "This computer can't open https://$name itself: most home routers don't pass on"
+	say "connections to their own address from inside the network. Here, open the same link this way:"
+	copy "$here/${link#*://*/}"
+	echo
+	quiet "Agents on this computer can use $here in place of https://$name."
+fi
 echo
 say "It takes you through the rest: your agents' domain, its DNS records, and your first agent."
 say "CopyRoom can add the records for you at Cloudflare, Vercel, DigitalOcean and Porkbun."

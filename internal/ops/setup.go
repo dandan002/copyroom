@@ -18,6 +18,9 @@ type Step struct {
 	ID    string `json:"id"`
 	Title string `json:"title"`
 	Done  bool   `json:"done"`
+	// Unsure is whether it couldn't be checked from here, so that it's done as far as can be told. Now says how to be
+	// sure.
+	Unsure bool `json:"unsure,omitempty"`
 	// Now is how it stands.
 	Now string `json:"now"`
 	// Do is what to do about it, if it isn't done.

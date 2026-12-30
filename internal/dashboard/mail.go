@@ -14,6 +14,7 @@ import (
 
 	"github.com/dandan002/copyroom/internal/api"
 	"github.com/dandan002/copyroom/internal/message"
+	"github.com/dandan002/copyroom/internal/netaddr"
 	"github.com/dandan002/copyroom/internal/ops"
 	"github.com/dandan002/copyroom/internal/store"
 )
@@ -238,6 +239,7 @@ func (d *Dashboard) agentList(w http.ResponseWriter, r *http.Request, status int
 type secretPage struct {
 	Text, Back string
 	Prompt     string // what to tell the agent
+	Local      string // what to tell an agent on the server itself, when the page is seen there
 	Items      []secretItem
 	Hooks      []store.Webhook // those that still work with a new key
 }
@@ -266,9 +268,16 @@ func (d *Dashboard) createInvite(w http.ResponseWriter, r *http.Request) error {
 	}
 	base := d.cfg.BaseURL
 	text := pending(dom)
+	tell := func(base string) string {
+		return fmt.Sprintf("Read %s/llms.txt and sign up for an email address with join token %s", base, token)
+	}
+	local := ""
+	if l := netaddr.LocalBase(r); l != "" && l != base {
+		local = tell(l) + ". On this computer, use " + l + " in place of " + base + "."
+	}
 	return d.render(w, r, http.StatusOK, "secret", view{Nav: "agents", Title: "Invite created", D: secretPage{
-		Text: text, Back: "/dashboard/agents",
-		Prompt: fmt.Sprintf("Read %s/llms.txt and sign up for an email address with join token %s", base, token),
+		Text: text, Back: "/dashboard/agents", Local: local,
+		Prompt: tell(base),
 		Items: []secretItem{
 			{Label: "MCP", Value: "claude mcp add --transport http copyroom " + base + "/mcp", Block: true},
 			{Label: "Then tell it", Value: "Get yourself an email address with join token " + token, Block: true},

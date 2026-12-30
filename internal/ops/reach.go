@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"io"
 	"net"
@@ -23,6 +24,11 @@ type Reach struct {
 	Web   *http.Client
 	Names Names
 	Dial  func(ctx context.Context, network, address string) (net.Conn, error)
+	// Local is the web server in front of CopyRoom, as host:port, if there's one to ask. Behind most home routers, this
+	// machine can't reach its own public address, but a certificate there shows the internet reached it to get one.
+	Local string
+	// Roots are the certificates to trust, or nil for the system's.
+	Roots *x509.CertPool
 }
 
 // Name is whether the server's name points at it.
@@ -60,44 +66,84 @@ func (r Reach) Name(ctx context.Context, cfg config.Config) Step {
 // All is the name, and whether the server that's running answers there.
 func (r Reach) All(ctx context.Context, cfg config.Config) []Step {
 	steps := make([]Step, 3)
+	inside := false
 	var wg sync.WaitGroup
-	for i, check := range []func(context.Context, config.Config) Step{r.Name, r.https, r.mail} {
-		wg.Go(func() { steps[i] = check(ctx, cfg) })
-	}
+	wg.Go(func() { steps[0] = r.Name(ctx, cfg) })
+	wg.Go(func() { steps[1], inside = r.https(ctx, cfg) })
+	wg.Go(func() { steps[2] = r.mail(ctx, cfg) })
 	wg.Wait()
+	// Port 25 at the same address leads to the same router.
+	if inside && !steps[2].Done {
+		steps[2] = Step{ID: "mail", Title: "Incoming mail", Done: true, Unsure: true,
+			Now: "can't be checked from inside your network either. Email an agent from outside it to be sure your router passes port 25 on to this computer"}
+	}
 	return steps
 }
 
-func (r Reach) https(ctx context.Context, cfg config.Config) Step {
-	s := Step{ID: "https", Title: "Web address"}
+// https is whether the server answers at its web address. Inside is whether that can't be told from here, because its
+// address leads somewhere else from inside its own network.
+func (r Reach) https(ctx context.Context, cfg config.Config) (s Step, inside bool) {
+	s = Step{ID: "https", Title: "Web address"}
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, "GET", cfg.BaseURL+"/healthz", nil)
 	if err != nil {
 		s.Now, s.Do = err.Error(), "Correct COPYROOM_BASE_URL."
-		return s
+		return s, false
 	}
 	res, err := r.Web.Do(req)
 	if err == nil {
 		res.Body.Close()
 		if res.StatusCode == 200 {
 			s.Done, s.Now = true, cfg.BaseURL+" answers"
-			return s
+			return s, false
 		}
 		s.Now = cfg.BaseURL + " answers with " + res.Status
 		s.Do = "Something else may be answering there. If you use a web server of your own, have it pass requests to CopyRoom on port 8080."
-		return s
+		return s, false
+	}
+	if r.certified(ctx, req.URL.Hostname()) {
+		s.Done, s.Unsure = true, true
+		s.Now = req.URL.Hostname() + " has its certificate, so the internet reached it. From inside your network, its address leads to " +
+			answeredBy(err) + " instead, as it does with most home routers. To be sure, open " + cfg.BaseURL + "/healthz on a phone using mobile data"
+		return s, true
 	}
 	var alert tls.AlertError
 	var bad *tls.CertificateVerificationError
 	if errors.As(err, &bad) || errors.As(err, &alert) || strings.Contains(err.Error(), "tls: ") {
 		s.Now = cfg.BaseURL + " has no certificate yet"
-		s.Do = "It's made once ports 80 and 443 can be reached from the internet, and there's no AAAA record that points elsewhere. To see why it isn't: docker compose logs https"
-		return s
+		s.Do = "It's made once port 443 or port 80 can be reached from the internet, and there's no AAAA record that points elsewhere. To see why it isn't: docker compose logs https"
+		return s, false
 	}
 	s.Now = "can't connect to " + cfg.BaseURL
-	s.Do = "Open ports 80 and 443 in the server's firewall, and at your host if it has one too."
-	return s
+	s.Do = "Open port 443 in the server's firewall, and at your host or router if it has one too. Port 80 helps, but isn't needed."
+	return s, false
+}
+
+// certified is whether the web server in front of CopyRoom has a trusted certificate for the name.
+func (r Reach) certified(ctx context.Context, name string) bool {
+	if r.Local == "" || r.Dial == nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	c, err := r.Dial(ctx, "tcp", r.Local)
+	if err != nil {
+		return false
+	}
+	defer c.Close()
+	return tls.Client(c, &tls.Config{ServerName: name, RootCAs: r.Roots}).HandshakeContext(ctx) == nil
+}
+
+// answeredBy is what answered at the server's address instead of it, as far as its certificate tells.
+func answeredBy(err error) string {
+	var bad *tls.CertificateVerificationError
+	if errors.As(err, &bad) && len(bad.UnverifiedCertificates) > 0 {
+		if o := bad.UnverifiedCertificates[0].Subject.Organization; len(o) > 0 && strings.TrimSpace(o[0]) != "" {
+			return "your router (" + strings.TrimSpace(o[0]) + ")"
+		}
+	}
+	return "your router"
 }
 
 func (r Reach) mail(ctx context.Context, cfg config.Config) Step {
