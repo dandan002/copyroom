@@ -15,8 +15,9 @@ services:
     env_file:
       - { path: .env, required: false }
     environment:
-      # Mail needs a name the internet can find, so there's no going without one.
-      COPYROOM_HOSTNAME: ${COPYROOM_HOSTNAME:-${MAILSEND_HOSTNAME:?COPYROOM_HOSTNAME is not set in .env. Run ./setup.sh to set this server up}}
+      # Mail needs a name the internet can find, so there's no going without one. This can't fall back on another
+      # variable: before 5.1, Docker Compose fails for a missing one there even when this one is set.
+      COPYROOM_HOSTNAME: ${COPYROOM_HOSTNAME:?It is not set in .env. Run ./setup.sh to set this server up}
       COPYROOM_DATABASE_URL: postgres://mailsend:${POSTGRES_PASSWORD:-mailsend}@db:5432/mailsend?sslmode=disable
       # Who to believe about where a request is from: the https service below.
       COPYROOM_PROXY: ${COPYROOM_PROXY:-https}
@@ -51,7 +52,7 @@ services:
     profiles: [https]
     restart: unless-stopped
     logging: *logs
-    command: caddy reverse-proxy --from ${COPYROOM_HOSTNAME:-${MAILSEND_HOSTNAME:-}} --to copyroom:8080
+    command: caddy reverse-proxy --from ${COPYROOM_HOSTNAME:-} --to copyroom:8080
     ports: ["80:80", "443:443", "443:443/udp"]
     volumes:
       - caddy:/data
