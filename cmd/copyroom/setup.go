@@ -109,7 +109,7 @@ func (a *admin) sendingSet(ctx context.Context, args []string) error {
 		return err
 	}
 	done := a.Wait("Testing the connection to " + through(r))
-	err = ops.SetSending(ctx, a.sending, a.sender(), &dns.Net{}, a.cfg.Hostname, r)
+	err = ops.SetSending(ctx, a.store, a.sending, a.sender(), &dns.Net{}, a.cfg.Hostname, r)
 	done()
 	if err != nil {
 		return err
@@ -145,6 +145,10 @@ func (a *admin) sendingCheck(ctx context.Context, _ []string) error {
 	var steps []ops.Step
 	if r.Direct {
 		steps = ops.TryDirect(ctx, a.sender(), &dns.Net{})
+		if err := ops.SaveDirect(ctx, a.store, steps); err != nil {
+			stop()
+			return err
+		}
 	} else {
 		s := ops.Step{ID: "service", Title: through(r), Done: true, Now: "connects"}
 		if err := outbound.Check(ctx, a.cfg.Hostname, r); err != nil {

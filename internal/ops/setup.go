@@ -96,6 +96,13 @@ func Progress(ctx context.Context, st *store.Store, cfg config.Config, sending c
 		send.Now = relay.ServiceName(sending)
 		if sending.Direct {
 			send.Now = "by this server itself"
+			last, err := LastDirect(ctx, st)
+			if err != nil {
+				return s, err
+			}
+			if p, ok := last.Problem(); ok {
+				send.Done, send.Now, send.Do = false, "by this server itself, but "+strings.ToLower(p.Title)+" needs a change", "copyroom sending check"
+			}
 		}
 	}
 
@@ -111,7 +118,7 @@ func Progress(ctx context.Context, st *store.Store, cfg config.Config, sending c
 }
 
 // SetSending has mail go out this way from now on, once it's shown to work.
-func SetSending(ctx context.Context, sending *relay.Source, sender *outbound.Sender, dns outbound.Names, hostname string, r config.Relay) error {
+func SetSending(ctx context.Context, st *store.Store, sending *relay.Source, sender *outbound.Sender, dns outbound.Names, hostname string, r config.Relay) error {
 	if sending.FromEnv() {
 		return relay.ErrFromEnv
 	}
@@ -122,7 +129,11 @@ func SetSending(ctx context.Context, sending *relay.Source, sender *outbound.Sen
 		return sending.Save(ctx, r)
 	}
 	var problems []error
-	for _, s := range TryDirect(ctx, sender, dns) {
+	steps := TryDirect(ctx, sender, dns)
+	if err := SaveDirect(ctx, st, steps); err != nil {
+		return err
+	}
+	for _, s := range steps {
 		if !s.Done {
 			problems = append(problems, errors.New(s.Title+": "+s.Do))
 		}

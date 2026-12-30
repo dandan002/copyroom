@@ -15,6 +15,7 @@
 <div class="top"><h1>Overview</h1><div class="actions"><a class="button primary" href="/dashboard/agents?invite">{{template "icon" "plus"}}Invite agent</a></div></div>
 {{end}}
 {{$wrong := false}}{{range $d.Domains}}{{if and .VerifiedAt .RecordsWrong}}{{$wrong = true}}{{end}}{{end}}
+{{with $d.Blocked}}<ol class="list panel"><li><div class="main"><a href="/dashboard/sending">Mail can't go out from this server</a><p>{{.Title}}: {{.Do}}</p></div></li></ol>{{end}}
 {{if $wrong}}<ol class="list panel">{{range $d.Domains}}{{if and .VerifiedAt .RecordsWrong}}<li><div class="main"><a class="wraps" href="/dashboard/domains/{{.ID}}">{{.Name}} has {{count .RecordsWrong "DNS record"}} to fix</a><p>Mail to or from it can fail until then.</p></div></li>{{end}}{{end}}</ol>{{end}}
 {{if $d.Bars}}
 <section class="panel volume" aria-label="Mail in the last 14 days">
@@ -35,4 +36,4 @@
 <div class="empty panel" data-live="emails"><h2>No emails yet</h2><a class="button" href="/dashboard/agents">View agents</a></div>
 {{end}}
 {{end}}
-{{define "stepaction"}}{{$s := .S}}{{if eq $s.ID "dns"}}{{with .Domain}}<a class="{{$.Class}}" href="/dashboard/domains/{{.ID}}">{{if $s.Auto}}Add records{{else}}View records{{end}}</a>{{end}}{{else if eq $s.ID "sending"}}{{if .Domain}}<a class="{{.Class}}" href="/dashboard/sending">Connect</a>{{end}}{{else if eq $s.ID "domain"}}{{else if $s.Waiting}}<a class="{{.Class}}" href="/dashboard/agents">View invites</a>{{else if .Domain}}<form method="post" action="/dashboard/invites"><input type="hidden" name="domain" value="{{.Domain.ID}}"><input type="hidden" name="uses" value="1"><input type="hidden" name="days" value="7"><button class="{{.Class}}">Create invite</button></form>{{end}}{{end}}
+{{define "stepaction"}}{{$s := .S}}{{if eq $s.ID "dns"}}{{with .Domain}}<a class="{{$.Class}}" href="/dashboard/domains/{{.ID}}">{{if $s.Auto}}Add records{{else}}View records{{end}}</a>{{end}}{{else if eq $s.ID "sending"}}{{if .Domain}}<a class="{{.Class}}" href="/dashboard/sending">Connect</a>{{end}}{{else if eq $s.ID "fix-sending"}}<a class="{{.Class}}" href="/dashboard/sending">See why</a>{{else if eq $s.ID "domain"}}{{else if $s.Waiting}}<a class="{{.Class}}" href="/dashboard/agents">View invites</a>{{else if .Domain}}<form method="post" action="/dashboard/invites"><input type="hidden" name="domain" value="{{.Domain.ID}}"><input type="hidden" name="uses" value="1"><input type="hidden" name="days" value="7"><button class="{{.Class}}">Create invite</button></form>{{end}}{{end}}

@@ -74,6 +74,12 @@ func (d *Dashboard) overviewPage(w http.ResponseWriter, r *http.Request, status 
 	if !d.sending.Get().Enabled() {
 		steps = slices.Insert(steps, 1, step{ID: "sending", Title: "Turn on sending", Text: "From this server, or through a service."})
 	}
+	// While setting up, mail that can't go out is a step. Afterwards it's a warning.
+	blocked, cant := d.directProblem(ctx)
+	if cant && slices.ContainsFunc(steps, func(s step) bool { return !s.Done }) {
+		steps = slices.Insert(steps, 1, step{ID: "fix-sending", Title: "Make sending work", Text: blocked.Do})
+		cant = false
+	}
 	finished := true
 	for i := range steps {
 		steps[i].Number = i + 1
@@ -82,6 +88,9 @@ func (d *Dashboard) overviewPage(w http.ResponseWriter, r *http.Request, status 
 		}
 	}
 	data := map[string]any{"Steps": steps, "Finished": finished, "Totals": t, "Domains": domains, "Entry": entryOf(typed, problem)}
+	if cant {
+		data["Blocked"] = blocked
+	}
 	if len(domains) > 0 {
 		data["Domain"] = domains[0]
 	}
@@ -430,10 +439,28 @@ func (d *Dashboard) renderSending(w http.ResponseWriter, r *http.Request, status
 			f.Checks = append(f.Checks, check{Step: s})
 		}
 	}
+	var blocked any
+	if p, ok := d.directProblem(r.Context()); ok {
+		blocked = p
+	}
 	return d.render(w, r, status, "sending", view{Nav: "sending", Title: "Sending", D: map[string]any{
 		"HasDomain": t.Domains > 0, "On": now.Enabled(), "Now": now, "FromEnv": d.sending.FromEnv(), "Form": f, "Providers": relay.Services, "Regions": relay.SESRegions, "Agents": agents,
-		"Problem": problem, "Detail": detail, "OfferForce": offerForce, "Editing": status != http.StatusOK && f.TestProblem == "" || r.URL.Query().Has("edit") || !now.Enabled(), "Host": d.cfg.Hostname, "Name": relay.ServiceName(now),
+		"Problem": problem, "Detail": detail, "OfferForce": offerForce, "Blocked": blocked, "Editing": status != http.StatusOK && f.TestProblem == "" || r.URL.Query().Has("edit") || !now.Enabled(), "Host": d.cfg.Hostname, "Name": relay.ServiceName(now),
 	}})
+}
+
+// directProblem is what's in the way of this server delivering mail itself, when that's how mail goes out and the last
+// look found something.
+func (d *Dashboard) directProblem(ctx context.Context) (ops.Step, bool) {
+	if !d.sending.Get().Direct {
+		return ops.Step{}, false
+	}
+	last, err := ops.LastDirect(ctx, d.store)
+	if err != nil {
+		d.log.Error("reading whether this server can deliver mail itself", "err", err)
+		return ops.Step{}, false
+	}
+	return last.Problem()
 }
 
 // serviceFor is the sending service's name, when it's one that has to be told about each domain too.
@@ -587,6 +614,13 @@ func (d *Dashboard) saveDirect(w http.ResponseWriter, r *http.Request) error {
 		wg.Go(func() { f.Checks[i] = d.check(r, s) })
 	}
 	wg.Wait()
+	var steps []ops.Step
+	for _, c := range f.Checks {
+		steps = append(steps, ops.Step{ID: c.ID, Title: c.Title, Done: c.State == "passed", Do: strings.TrimSpace(c.Text + " " + c.Detail)})
+	}
+	if err := ops.SaveDirect(r.Context(), d.store, steps); err != nil {
+		return err
+	}
 	for _, c := range f.Checks {
 		if c.State != "passed" {
 			return d.renderSending(w, r, http.StatusBadRequest, f, "", "", false)

@@ -51,7 +51,7 @@ func TestSetupProgress(t *testing.T) {
 	set := func(id string, o relay.Options) error {
 		r, err := relay.For(id, o)
 		must(t, err)
-		return ops.SetSending(ctx, e.sending, sender, e.dns, cfg.Hostname, r)
+		return ops.SetSending(ctx, e.store, e.sending, sender, e.dns, cfg.Hostname, r)
 	}
 	if err := set("other", relay.Options{Host: "127.0.0.1", Port: 1, TLS: "none"}); err == nil || !strings.Contains(err.Error(), "Couldn't connect") {
 		t.Errorf("got %v", err)
