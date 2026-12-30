@@ -32,5 +32,5 @@
   </dl>
 </li>{{end}}
 </ol>
-{{if $d.Checked}}<p class="lead">{{if $d.Addresses}}{{$.Host}} points to {{join $d.Addresses ", "}}. Make sure that's this server.{{else}}{{$.Host}} has no IP address. Add an A record for this server.{{end}}</p>{{end}}
+{{if $d.Checked}}<p class="lead">{{if not $d.Addresses}}{{$.Host}} has no IP address. Add an A record for this server.{{else if $d.PointsHere}}{{$.Host}} points here.{{else if $d.Here}}{{$.Host}} points to {{join $d.Addresses ", "}}, but this server is at {{$d.Here}}. Change its A record to {{$d.Here}}.{{else}}{{$.Host}} points to {{join $d.Addresses ", "}}. Make sure that's this server.{{end}}</p>{{end}}
 {{end}}

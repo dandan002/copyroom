@@ -36,6 +36,8 @@ type Sender struct {
 	// roots are the certificates to trust, or nil for the system's.
 	roots *x509.CertPool
 	turns turns
+	// noted is the sending service each domain is known to be set up at, by its host.
+	noted sync.Map
 }
 
 func New(hostname string, direct Direct, relay func() config.Relay, st *store.Store, log *slog.Logger) *Sender {
@@ -140,7 +142,23 @@ func (s *Sender) next(ctx context.Context) bool {
 	if err := s.store.Record(ctx, job, res); err != nil {
 		log.Error("recording what happened to mail", "err", err)
 	}
+	if !relay.Direct && len(res.Accepted) > 0 {
+		s.note(ctx, job.DomainID, relay.Host)
+	}
 	return true
+}
+
+// note keeps that a sending service took mail from a domain. Services only do once the domain is set up there, so the
+// dashboard stops saying to set it up.
+func (s *Sender) note(ctx context.Context, domainID, host string) {
+	if had, ok := s.noted.Load(domainID); domainID == "" || ok && had == host {
+		return
+	}
+	if err := s.store.SetSetting(ctx, store.ServiceKey(domainID), []byte(host)); err != nil {
+		s.log.Warn("noting that the sending service took mail from a domain", "err", err)
+		return
+	}
+	s.noted.Store(domainID, host)
 }
 
 // send hands an email to the relay, and returns how it went and who's still to reach.

@@ -48,7 +48,7 @@ at http://localhost:8025. It can't be turned into a real server later.
 ## 2. Get a server
 
 It needs 1 GB of memory, or 2 GB for a quicker first build, 20 GB of disk, a public IPv4 address that won't change, and
-incoming ports 25, 80 and 443.
+incoming ports 25 and 443. Port 80 helps but isn't needed.
 
 ### On AWS
 
@@ -104,6 +104,19 @@ leave out sudo on a Mac. For a server at a host, check with them first:
 On a server that does other things, look before you start: `sudo ss -ltnp`. If something has port 25, it's a mail
 server: stop and ask. If something has 80 or 443, see "Behind another web server".
 
+### A computer at home
+
+Behind a home router, the person forwards ports 25, 443 and 80 to the computer, in the router's settings, and gives the
+computer an address on their network that doesn't change. Home internet providers often block outgoing port 25, and
+some block incoming 80 or 25. `copyroom sending check` and step 10 show which. With outgoing 25 blocked, use a sending
+service.
+
+Most home routers don't pass on connections to their own public address from inside the network. Then the computer, and
+anything else on that network, can't reach https://mail.example.com, though the internet can. `copyroom check` says so,
+and setup.sh prints a link for the computer itself. On that computer, use http://localhost:8080 in place of
+https://mail.example.com, for the dashboard, the API and an agent's sign-up. To check from outside, use a phone on mobile
+data.
+
 ## 3. Point the server's name at it
 
 Add an A record: mail.example.com to the server's IP address. In Cloudflare, set it to "DNS only", because its proxy
@@ -129,7 +142,7 @@ it prints the link for step 5. Then check from somewhere else too, not from the 
 
     curl https://mail.example.com/healthz
 
-If there's no certificate, see `sudo docker compose logs https`. Usually the name doesn't point here yet, or port 80 is
+If there's no certificate, see `sudo docker compose logs https`. Usually the name doesn't point here yet, or port 443 is
 closed.
 
 Every `copyroom` command below runs on the server, in that folder, like this:

@@ -2,7 +2,12 @@
 // it's on.
 package netaddr
 
-import "net/netip"
+import (
+	"net"
+	"net/http"
+	"net/netip"
+	"strings"
+)
 
 // Ranges that aren't on the internet, or that lead to addresses that aren't, beyond those netip knows.
 var special = func() (out []netip.Prefix) {
@@ -36,4 +41,22 @@ func Network(ip netip.Addr) netip.Prefix {
 	}
 	p, _ := ip.Prefix(bits)
 	return p
+}
+
+// LocalBase is the address a request reached the server at, such as http://localhost:8080, when it came from the same
+// machine without https. Behind most home routers, that machine can't reach the server's public name, so this is what
+// works there. Otherwise it's empty.
+func LocalBase(r *http.Request) string {
+	if r.TLS != nil {
+		return ""
+	}
+	host := r.Host
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	host = strings.TrimSuffix(strings.ToLower(strings.Trim(host, "[]")), ".")
+	if ip, err := netip.ParseAddr(host); host == "localhost" || strings.HasSuffix(host, ".localhost") || err == nil && ip.IsLoopback() {
+		return "http://" + r.Host
+	}
+	return ""
 }

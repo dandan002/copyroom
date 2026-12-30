@@ -408,6 +408,8 @@ func TestDashboardSteps(t *testing.T) {
 	b := e.signedIn()
 	must(t, e.store.DeleteDomain(context.Background(), e.domain.OrgID, e.domain.ID))
 	has(t, b.get("/dashboard"), "Set up CopyRoom", `name="domain"`)
+	// The page keeps its list up to date by each step's key. Without them, every look added the steps again.
+	has(t, b.get("/dashboard"), `data-live="steps"`, `<li data-key="domain"`, `<li data-key="dns"`, `<li data-key="invite"`)
 	// A mistake is put right where it was made, and nothing there refreshes into sending the form again.
 	res, page := b.post("/dashboard/domains", url.Values{"domain": {"not a domain"}, "from": {"setup"}})
 	if res.StatusCode != 400 || strings.Contains(page, "data-live") {

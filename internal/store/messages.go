@@ -437,6 +437,7 @@ func (s *Store) Forget(ctx context.Context, before time.Time) (int64, error) {
 type Job struct {
 	ID       string   `db:"id"`
 	AgentID  string   `db:"agent_id"`
+	DomainID string   `db:"domain_id"`
 	From     string   `db:"from_addr"`
 	Rcpts    []string `db:"pending_rcpts"`
 	Raw      []byte   `db:"raw"`
@@ -452,7 +453,7 @@ func (s *Store) Claim(ctx context.Context, busyAgents, busyDomains []string) (Jo
 			where q.status = 'queued' and q.next_attempt_at <= now() and qa.suspended_at is null
 				and q.agent_id <> all($1::uuid[]) and not exists (select 1 from unnest(q.pending_rcpts) r where lower(substring(r from '[^@]*$')) = any($2::text[]))
 			order by q.next_attempt_at for update of q skip locked limit 1)
-		returning m.id::text, m.agent_id::text, m.from_addr, m.pending_rcpts, m.raw, m.attempts`, list(busyAgents), list(busyDomains))
+		returning m.id::text, m.agent_id::text, a.domain_id::text, m.from_addr, m.pending_rcpts, m.raw, m.attempts`, list(busyAgents), list(busyDomains))
 }
 
 // Outcome is what happened when an email was handed to the relay. Recipients it doesn't mention are still to reach.

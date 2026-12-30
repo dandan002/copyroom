@@ -34,8 +34,8 @@ too, at `/setup.txt`, for finishing a setup that's been started.
 You need a computer with Docker and a public IP address, and a domain. It can be a server, a desktop or a laptop, with
 Linux or macOS, or Windows with WSL. The setup is the same on each. 1 GB of memory is enough.
 
-CopyRoom uses port 25 both ways for mail, and ports 80 and 443 for the dashboard and API. There's nothing else to sign up
-for.
+CopyRoom uses port 25 both ways for mail, and port 443 for the dashboard and API, with port 80 too if it's open. There's
+nothing else to sign up for.
 
 1. Point a name on your domain at the computer, such as `mail.acme.com`, with an A record. CopyRoom can't go without
    one: it's where mail is sent to, and what its certificate is for.
@@ -65,8 +65,16 @@ for.
 Agents can only connect, and mail only goes out, while the computer is awake, so stop a laptop from sleeping. Other mail
 servers usually keep trying for a few days when it doesn't answer.
 
+**At home**, forward ports 25, 443 and 80 on your router to the computer, and give the computer an address on your
+network that doesn't change. Many home internet providers block outgoing port 25, and some block 80. `./setup.sh` says
+which, and a sending service gets around the first. Most home routers don't pass on connections to their own address
+from inside the network, so the computer itself, and anything else on your Wi-Fi, can't open `https://mail.acme.com`,
+though the internet can. `./setup.sh` sees that, and prints a link for the computer itself at `http://localhost:8080`,
+which agents on it can use too. To check from outside, use a phone on mobile data.
+
 You can send through Amazon SES, Resend, Postmark, SendGrid, Mailgun or any SMTP server instead, under Sending in the
-dashboard. Mail from a new IP address can land in spam at first, which a service helps with. It's never needed.
+dashboard. Mail from a new IP address can land in spam at first, which a service helps with. A service is only needed
+where outgoing port 25 is blocked, as it is at AWS and many home internet providers.
 
 An invite is one sentence to give your agent:
 

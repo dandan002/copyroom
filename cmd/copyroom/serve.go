@@ -18,6 +18,7 @@ import (
 	"github.com/dandan002/copyroom/internal/dashboard"
 	"github.com/dandan002/copyroom/internal/dns"
 	"github.com/dandan002/copyroom/internal/inbound"
+	"github.com/dandan002/copyroom/internal/ops"
 	"github.com/dandan002/copyroom/internal/outbound"
 	"github.com/dandan002/copyroom/internal/relay"
 	"github.com/dandan002/copyroom/internal/secret"
@@ -63,6 +64,7 @@ func serve(ctx context.Context, cfg config.Config, st *store.Store, box *secret.
 	wg.Go(func() { a.Run(ctx, hooks.Wake) })
 	wg.Go(func() { hooks.Run(ctx) })
 	wg.Go(func() { verifyDomains(ctx, cfg, sending, resolver, st, log) })
+	wg.Go(func() { watchDirect(ctx, sending, sender, resolver, st, log) })
 	if cfg.KeepFor > 0 {
 		wg.Go(func() { forget(ctx, cfg.KeepFor, st, log) })
 	}
@@ -119,6 +121,33 @@ func forget(ctx context.Context, keep time.Duration, st *store.Store, log *slog.
 		case <-ctx.Done():
 			return
 		case <-time.After(time.Hour):
+		}
+	}
+}
+
+// watchDirect looks soon after starting, and then every half hour, at whether this server can deliver mail itself while
+// that's how mail goes out, so that whoever runs it hears when it can't.
+func watchDirect(ctx context.Context, sending *relay.Source, sender *outbound.Sender, resolver *dns.Net, st *store.Store, log *slog.Logger) {
+	wait := 15 * time.Second
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(wait):
+		}
+		wait = 30 * time.Minute
+		if !sending.Get().Direct {
+			continue
+		}
+		steps := ops.TryDirect(ctx, sender, resolver)
+		if ctx.Err() != nil {
+			return
+		}
+		if err := ops.SaveDirect(ctx, st, steps); err != nil {
+			log.Error("saving whether this server can deliver mail itself", "err", err)
+		}
+		if p, ok := (ops.Direct{Steps: steps}).Problem(); ok {
+			log.Warn("this server can't deliver mail itself", "check", p.Title)
 		}
 	}
 }

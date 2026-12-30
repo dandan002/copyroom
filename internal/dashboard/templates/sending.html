@@ -1,6 +1,6 @@
 {{define "page"}}{{$d := .D}}{{$f := $d.Form}}
 <div class="top"><h1>Sending</h1></div>
-{{if $d.On}}<ol class="list panel"><li>{{if $d.Now.Direct}}<div class="main"><b>This server</b><p>Connected as {{$d.Host}}. Mail goes straight to each recipient's mail server. No service is needed.</p>{{if $d.FromEnv}}<p>Set by environment variables.</p>{{end}}</div>
+{{if $d.On}}<ol class="list panel"><li>{{if $d.Now.Direct}}<div class="main"><b>This server</b>{{with $d.Blocked}}<p class="bad">Mail can't go out yet. {{.Title}}: {{.Do}}</p>{{else}}<p>Connected as {{$d.Host}}. Mail goes straight to each recipient's mail server. No service is needed.</p>{{end}}{{if $d.FromEnv}}<p>Set by environment variables.</p>{{end}}</div>
 {{else}}<div class="main">{{$at := print $d.Now.Host ":" $d.Now.Port}}<b>{{if eq $d.Name $d.Now.Host}}{{$at}}{{else}}{{$d.Name}}{{end}}</b><p>Connected{{if ne $d.Name $d.Now.Host}} to {{$at}}{{end}}{{with $d.Now.User}} as {{.}}{{end}}</p>{{if $d.FromEnv}}<p>Set by environment variables.</p>{{end}}</div>{{end}}
 {{if not (or $d.FromEnv $d.Editing)}}{{if $d.Now.Direct}}<form method="post" action="/dashboard/sending"><button name="provider" value="direct" class="text" data-busy="Checking…">Check it</button></form>{{end}}<a class="text" href="/dashboard/sending?edit">Change</a><form method="post" action="/dashboard/sending" data-confirm="Turn off sending? Agents will only receive mail."><button name="off" value="1" class="text">Turn off</button></form>{{end}}</li></ol>{{end}}
 

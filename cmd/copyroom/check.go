@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/dandan002/copyroom/internal/dns"
@@ -24,6 +25,7 @@ func (a *admin) check(ctx context.Context, _ []string) error {
 		Web:   &http.Client{Timeout: 20 * time.Second},
 		Names: &dns.Net{},
 		Dial:  (&net.Dialer{Timeout: 10 * time.Second}).DialContext,
+		Local: localWeb(a.cfg.Proxy),
 	}
 	look := func() []ops.Step {
 		if a.nameOnly {
@@ -79,6 +81,16 @@ func (a *admin) checked(steps []ops.Step, problem string) error {
 	return nil
 }
 
+// localWeb is where to find the web server in front of CopyRoom, when the proxy it's told about is one name or address,
+// as the one that comes with it is.
+func localWeb(proxy string) string {
+	proxy = strings.TrimSpace(proxy)
+	if proxy == "" || strings.ContainsAny(proxy, ",/") {
+		return ""
+	}
+	return net.JoinHostPort(proxy, "443")
+}
+
 func pause(ctx context.Context, d time.Duration) {
 	select {
 	case <-ctx.Done():
@@ -92,6 +104,8 @@ func (a *admin) showReach(steps []ops.Step) {
 			state := "ok"
 			if !s.Done {
 				state = "no"
+			} else if s.Unsure {
+				state = "?"
 			}
 			fmt.Printf("%-3s %s: %s\n", state, s.Title, s.Now)
 			if s.Do != "" {
@@ -105,6 +119,8 @@ func (a *admin) showReach(steps []ops.Step) {
 		m := ui.OK
 		if !s.Done {
 			m = ui.Bad
+		} else if s.Unsure {
+			m = ui.Unsure
 		}
 		items = append(items, ui.Item{Mark: m, Name: s.Title, Text: s.Now})
 	}

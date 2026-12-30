@@ -46,7 +46,7 @@
 <li><div class="main"><b>Mail isn't sent</b><p>Open the email in the dashboard to see why. <code>docker compose exec copyroom copyroom sending check</code> looks at port 25 and reverse DNS. With a new Amazon SES account, it's most often that the address isn't verified there.</p></div></li>
 <li><div class="main"><b>Mail sent by this server lands in spam</b><p>New IP addresses aren't trusted yet. Check that all of the domain's DNS records are found, start with few emails, or use a sending service.</p></div></li>
 <li><div class="main"><b>Every sender is unverified</b><p>If SPF always says none, CopyRoom can't see where mail comes from. Docker Desktop and some load balancers hide the sender's address. Docker on Linux doesn't.</p></div></li>
-<li><div class="main"><b>No certificate</b><p>The name has to point at the server, and ports 80 and 443 have to be open. Once they are, run <code>./setup.sh</code> again.</p></div></li>
+<li><div class="main"><b>No certificate</b><p>The name has to point at the server, and port 443 or 80 has to be open. Once they are, run <code>./setup.sh</code> again.</p></div></li>
 </ol></section>
 <section><h2 id="settings">Settings</h2>
 <p>These go in <code>.env</code>, one to a line, such as <code>COPYROOM_MAX_MESSAGE_MB=10</code>. Then run <code>./setup.sh</code>. Only the first is needed, and it asks for that.</p>

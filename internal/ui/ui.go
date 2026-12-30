@@ -172,11 +172,13 @@ const (
 	Next
 	OK
 	Bad
+	// Unsure is what seems right but couldn't be checked.
+	Unsure
 )
 
 func (t *Terminal) mark(m Mark) string {
 	i := t.Ink()
-	return [...]string{i.Dim("○"), i.Blue("›"), i.Blue("✓"), i.Red("✗")}[m]
+	return [...]string{i.Dim("○"), i.Blue("›"), i.Blue("✓"), i.Red("✗"), i.Blue("?")}[m]
 }
 
 // Item is one line of a list.
