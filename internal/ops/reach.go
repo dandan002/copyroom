@@ -36,7 +36,7 @@ func (r Reach) Name(ctx context.Context, cfg config.Config) Step {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	s := Step{ID: "name", Title: "Public name"}
-	here, known := publicAddress(ctx, r.Web)
+	here, known := PublicAddress(ctx, r.Web)
 	ips, _ := r.Names.LookupHost(ctx, cfg.Hostname)
 	var v4 []string
 	for _, ip := range ips {

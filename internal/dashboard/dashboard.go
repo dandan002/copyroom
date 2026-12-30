@@ -21,6 +21,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 	_ "time/tzdata" // the container has no time zones of its own
 
@@ -62,6 +63,12 @@ type Dashboard struct {
 	Web    *http.Client
 	pages  map[string]*template.Template
 	assets map[string]asset
+	// here is this server's public address, as last looked up.
+	here struct {
+		sync.Mutex
+		at time.Time
+		ip string
+	}
 	// tries slows down guessing the password. Counting each address by itself keeps a stranger from locking out whoever
 	// runs the server.
 	tries limit.Window[netip.Prefix]

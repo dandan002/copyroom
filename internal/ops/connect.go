@@ -131,7 +131,7 @@ func Connect(ctx context.Context, web *http.Client, st *store.Store, z Zones, ho
 		err = verify(ctx)
 	}
 	if err == nil {
-		err = st.SetSetting(ctx, registered(d), []byte(sending.Host))
+		err = st.SetSetting(ctx, store.ServiceKey(d.ID), []byte(sending.Host))
 	}
 	if c.ServiceProblem = err; err == nil {
 		c.Service = relay.ServiceName(sending)
@@ -139,11 +139,10 @@ func Connect(ctx context.Context, web *http.Client, st *store.Store, z Zones, ho
 	return c, nil
 }
 
-func registered(d store.Domain) string { return "registered:" + d.ID }
-
-// Registered is whether Connect added this domain at the sending service in use.
+// Registered is whether this domain is set up at the sending service in use: Connect added it there, or the service has
+// taken mail from it, which it only does once it is.
 func Registered(ctx context.Context, st *store.Store, sending config.Relay, d store.Domain) (bool, error) {
-	at, err := st.Setting(ctx, registered(d))
+	at, err := st.Setting(ctx, store.ServiceKey(d.ID))
 	if errors.Is(err, store.ErrNotFound) {
 		return false, nil
 	}
@@ -159,12 +158,12 @@ func address(ctx context.Context, web *http.Client, names Names, hostname, zone 
 	if ips, err := names.LookupHost(ctx, hostname); len(ips) > 0 || err != nil && !(errors.As(err, &e) && e.IsNotFound) {
 		return dns.Record{}, false
 	}
-	ip, ok := publicAddress(ctx, web)
+	ip, ok := PublicAddress(ctx, web)
 	return dns.Record{Type: "A", Name: hostname, Value: ip.String(), Why: "points the server's name at it"}, ok
 }
 
-// publicAddress is where the internet sees this server's requests come from, if it can be found out.
-func publicAddress(ctx context.Context, web *http.Client) (netip.Addr, bool) {
+// PublicAddress is where the internet sees this server's requests come from, if it can be found out.
+func PublicAddress(ctx context.Context, web *http.Client) (netip.Addr, bool) {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, "GET", whereAmI, nil)

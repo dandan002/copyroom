@@ -10,6 +10,7 @@ import (
 
 	"github.com/dandan002/copyroom/internal/config"
 	"github.com/dandan002/copyroom/internal/ops"
+	"github.com/dandan002/copyroom/internal/store"
 )
 
 // A server that delivers mail itself says when it can't, on every page that would otherwise say all's well.
@@ -115,4 +116,24 @@ func TestOnTheServerItself(t *testing.T) {
 	has(t, page, "Read https://mail.a.example/llms.txt and sign up", "Read "+e.url+"/llms.txt and sign up",
 		"On this computer, use "+e.url+" in place of https://mail.a.example.")
 
+	// The domain's page says whether its name points here.
+	has(t, b.get("/dashboard/domains/"+e.domain.ID+"/records"), "mail.a.example points to 203.0.113.9, but this server is at 198.51.100.7")
+	e.dns.set("a:mail.a.example", "198.51.100.7")
+	has(t, b.get("/dashboard/domains/"+e.domain.ID+"/records"), "mail.a.example points here.")
+}
+
+// A sending service that takes mail from a domain has it set up, so the dashboard stops saying to set it up there.
+func TestServiceTookMail(t *testing.T) {
+	e := start(t, nil)
+	ctx := context.Background()
+	key := e.signUp("bot")
+	if _, err := e.store.Setting(ctx, store.ServiceKey(e.domain.ID)); err == nil {
+		t.Fatal("noted before any mail went")
+	}
+	e.ok("POST", "/v1/messages", key, obj{"to": "ana@x.example", "text": "x"})
+	e.eventually("the service is noted", func() bool {
+		at, err := e.store.Setting(ctx, store.ServiceKey(e.domain.ID))
+		// The stand-in for SES is at 127.0.0.1.
+		return err == nil && string(at) == "127.0.0.1"
+	})
 }
