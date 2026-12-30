@@ -2,7 +2,7 @@
 {{if not $d.Finished}}
 <div class="top"><h1>Set up CopyRoom</h1></div>
 <ol class="list panel steps"{{if not $d.Entry.Problem}} data-live="steps"{{end}}>
-{{range $i, $s := $d.Steps}}<li class="{{if .Done}}done{{else if .Now}}now{{end}}">
+{{range $i, $s := $d.Steps}}<li data-key="{{.ID}}" class="{{if .Done}}done{{else if .Now}}now{{end}}">
   <span class="n" aria-hidden="true">{{if .Done}}{{template "icon" "tick"}}{{else}}{{.Number}}{{end}}</span>
   <div class="main"><h2>{{.Title}}{{if .Done}}<span class="sr"> (done)</span>{{end}}</h2>{{if and .Text (or .Now .Waiting)}}<p{{if .Waiting}} class="shimmer"{{end}}>{{.Text}}</p>{{end}}
   {{if and .Now (eq .ID "domain")}}{{template "error" $d.Entry.Problem}}<form method="post" action="/dashboard/domains" class="joined"><input type="hidden" name="from" value="setup"><label class="sr" for="domain">Domain</label><input id="domain" name="domain" value="{{$d.Entry.Typed}}" placeholder="agents.example.com" autocapitalize="none" autocorrect="off" spellcheck="false" required autofocus><button class="primary">Add domain</button></form>{{with $d.Entry.Anyway}}<form method="post" action="/dashboard/domains"><input type="hidden" name="from" value="setup"><button name="anyway" value="{{.}}" class="text">Use {{.}} anyway</button></form>{{end}}{{end}}
