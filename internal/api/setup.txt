@@ -115,7 +115,8 @@ Most home routers don't pass on connections to their own public address from ins
 anything else on that network, can't reach https://mail.example.com, though the internet can. `copyroom check` says so,
 and setup.sh prints a link for the computer itself. On that computer, use http://localhost:8080 in place of
 https://mail.example.com, for the dashboard, the API and an agent's sign-up. To check from outside, use a phone on mobile
-data.
+data. If https://mail.example.com/healthz opens there but setup.sh stops because nothing answers, as it can when
+upgrading, run `./setup.sh --anyway`.
 
 ## 3. Point the server's name at it
 

@@ -71,6 +71,7 @@ which, and a sending service gets around the first. Most home routers don't pass
 from inside the network, so the computer itself, and anything else on your Wi-Fi, can't open `https://mail.acme.com`,
 though the internet can. `./setup.sh` sees that, and prints a link for the computer itself at `http://localhost:8080`,
 which agents on it can use too. To check from outside, use a phone on mobile data.
+If it works there but `./setup.sh` stops because nothing answers, as it can when upgrading, run `./setup.sh --anyway`.
 
 You can send through Amazon SES, Resend, Postmark, SendGrid, Mailgun or any SMTP server instead, under Sending in the
 dashboard. Mail from a new IP address can land in spam at first, which a service helps with. A service is only needed
