@@ -19,15 +19,20 @@ type Direct struct {
 	Steps []Step    `json:"steps"`
 }
 
-// Problem is the first thing in the way of delivering mail, if there's one.
-func (d Direct) Problem() (Step, bool) {
+// Problem is the worst thing in the way of delivering mail, if there's one: what stops all of it, or else the first of
+// what gets some of it refused.
+func (d Direct) Problem() (worst Step, found bool) {
 	for _, s := range d.Steps {
-		if !s.Done {
-			return s, true
+		if !s.Done && (!found || s.StopsMail() && !worst.StopsMail()) {
+			worst, found = s, true
 		}
 	}
-	return Step{}, false
+	return worst, found
 }
+
+// StopsMail is whether no mail can go out from this server until this check passes. Without the others, such as reverse
+// DNS, some mail servers refuse its mail and some take it.
+func (s Step) StopsMail() bool { return s.ID == "port" }
 
 // SaveDirect keeps how a look at delivering mail directly went.
 func SaveDirect(ctx context.Context, st *store.Store, steps []Step) error {

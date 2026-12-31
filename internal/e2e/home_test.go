@@ -59,21 +59,43 @@ func TestSendingBlocked(t *testing.T) {
 		t.Error("a server that's set up is told to set up sending")
 	}
 
-	// Once it's fixed and looked at again, the warnings go.
+	// Without reverse DNS, only some mail servers refuse its mail.
 	e.dns.mu.Lock()
 	delete(e.dns.txt, "blocked")
 	e.dns.mu.Unlock()
+	b.post("/dashboard/sending", url.Values{"provider": {"direct"}})
+	for _, path := range []string{"/dashboard", "/dashboard/sending"} {
+		page := b.get(path)
+		has(t, page, "Some mail may be refused", "Reverse DNS: ")
+		if strings.Contains(page, "can't go out") {
+			t.Errorf("%s says no mail can go out without reverse DNS", path)
+		}
+	}
+
+	// Once it's fixed and looked at again, the warnings go.
 	e.dns.set("ptr:203.0.113.9", "mail.a.example.")
 	if res, _ := b.post("/dashboard/sending", url.Values{"provider": {"direct"}}); res.StatusCode != 200 {
 		t.Errorf("checking once it's fixed: %d", res.StatusCode)
 	}
 	for _, path := range []string{"/dashboard", "/dashboard/sending"} {
-		if strings.Contains(b.get(path), "can't go out") {
-			t.Errorf("%s still says mail can't go out", path)
+		if page := b.get(path); strings.Contains(page, "can't go out") || strings.Contains(page, "may be refused") {
+			t.Errorf("%s still says something's wrong", path)
 		}
 	}
 	if s := sending(); !s.Done {
 		t.Errorf("after it's fixed: %+v", s)
+	}
+}
+
+// While setting up, a warning that some mail may be refused doesn't hold up the other steps.
+func TestReverseDNSWhileSettingUp(t *testing.T) {
+	e := start(t, func(c *config.Config) { c.Relay = config.Relay{} })
+	b := e.signedIn()
+	must(t, ops.SaveDirect(context.Background(), e.store, []ops.Step{{ID: "port", Title: "Outgoing port 25", Done: true}, {ID: "reverse", Title: "Reverse DNS", Do: "Set it."}}))
+	page := b.get("/dashboard")
+	has(t, page, "Some mail may be refused", "Reverse DNS: Set it.", "Set up CopyRoom", `<li data-key="invite" class="now">`)
+	if strings.Contains(page, "Make sending work") || strings.Contains(page, "can't go out") {
+		t.Error("missing reverse DNS is treated as if no mail can go out")
 	}
 }
 
