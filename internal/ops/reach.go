@@ -25,7 +25,8 @@ type Reach struct {
 	Names Names
 	Dial  func(ctx context.Context, network, address string) (net.Conn, error)
 	// Local is the web server in front of CopyRoom, as host:port, if there's one to ask. Behind most home routers, this
-	// machine can't reach its own public address, but a certificate there shows the internet reached it to get one.
+	// machine can't reach its own public address, but a certificate there shows the internet reached it to get one, at
+	// least back then.
 	Local string
 	// Roots are the certificates to trust, or nil for the system's.
 	Roots *x509.CertPool
@@ -102,15 +103,21 @@ func (r Reach) https(ctx context.Context, cfg config.Config) (s Step, inside boo
 		s.Do = "Something else may be answering there. If you use a web server of your own, have it pass requests to CopyRoom on port 8080."
 		return s, false
 	}
-	if r.certified(ctx, req.URL.Hostname()) {
+	since, certified := r.certified(ctx, req.URL.Hostname())
+	other := answered(err)
+	// When nothing answers, the ports may have been closed since the certificate was made, unless that was just now.
+	if certified && (other || time.Since(since) < recent) {
 		s.Done, s.Unsure = true, true
 		s.Now = req.URL.Hostname() + " has its certificate, so the internet reached it. From inside your network, its address leads to " +
 			answeredBy(err) + " instead, as it does with most home routers. To be sure, open " + cfg.BaseURL + "/healthz on a phone using mobile data"
 		return s, true
 	}
-	var alert tls.AlertError
-	var bad *tls.CertificateVerificationError
-	if errors.As(err, &bad) || errors.As(err, &alert) || strings.Contains(err.Error(), "tls: ") {
+	if certified {
+		s.Now = "nothing answers at " + cfg.BaseURL + " from here. Either port 443 is closed, or your router doesn't pass on connections from inside your network"
+		s.Do = "Open " + cfg.BaseURL + "/healthz on a phone using mobile data. If it doesn't open, open port 443 in the server's firewall, and at your host or router. If it does, carry on with ./setup.sh --anyway"
+		return s, false
+	}
+	if other {
 		s.Now = cfg.BaseURL + " has no certificate yet"
 		s.Do = "It's made once port 443 or port 80 can be reached from the internet, and there's no AAAA record that points elsewhere. To see why it isn't: docker compose logs https"
 		return s, false
@@ -120,19 +127,33 @@ func (r Reach) https(ctx context.Context, cfg config.Config) (s Step, inside boo
 	return s, false
 }
 
-// certified is whether the web server in front of CopyRoom has a trusted certificate for the name.
-func (r Reach) certified(ctx context.Context, name string) bool {
+// recent is how new a certificate has to be to show that the internet can reach the server now.
+const recent = 24 * time.Hour
+
+// answered is whether something that isn't CopyRoom answered at the server's address, rather than nothing at all.
+func answered(err error) bool {
+	var alert tls.AlertError
+	var bad *tls.CertificateVerificationError
+	return errors.As(err, &bad) || errors.As(err, &alert) || strings.Contains(err.Error(), "tls: ") || strings.Contains(err.Error(), "server gave HTTP response")
+}
+
+// certified is whether the web server in front of CopyRoom has a trusted certificate for the name, and since when.
+func (r Reach) certified(ctx context.Context, name string) (since time.Time, ok bool) {
 	if r.Local == "" || r.Dial == nil {
-		return false
+		return since, false
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	c, err := r.Dial(ctx, "tcp", r.Local)
 	if err != nil {
-		return false
+		return since, false
 	}
 	defer c.Close()
-	return tls.Client(c, &tls.Config{ServerName: name, RootCAs: r.Roots}).HandshakeContext(ctx) == nil
+	t := tls.Client(c, &tls.Config{ServerName: name, RootCAs: r.Roots})
+	if t.HandshakeContext(ctx) != nil {
+		return since, false
+	}
+	return t.ConnectionState().PeerCertificates[0].NotBefore, true
 }
 
 // answeredBy is what answered at the server's address instead of it, as far as its certificate tells.

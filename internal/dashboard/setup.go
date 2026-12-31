@@ -74,9 +74,10 @@ func (d *Dashboard) overviewPage(w http.ResponseWriter, r *http.Request, status 
 	if !d.sending.Get().Enabled() {
 		steps = slices.Insert(steps, 1, step{ID: "sending", Title: "Turn on sending", Text: "From this server, or through a service."})
 	}
-	// While setting up, mail that can't go out is a step. Afterwards it's a warning.
+	// While setting up, mail that can't go out is a step. Afterwards it's a warning, as mail that may be refused always
+	// is, so that it doesn't hold up the other steps.
 	blocked, cant := d.directProblem(ctx)
-	if cant && slices.ContainsFunc(steps, func(s step) bool { return !s.Done }) {
+	if cant && blocked.StopsMail() && slices.ContainsFunc(steps, func(s step) bool { return !s.Done }) {
 		steps = slices.Insert(steps, 1, step{ID: "fix-sending", Title: "Make sending work", Text: blocked.Do})
 		cant = false
 	}

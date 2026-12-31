@@ -2,16 +2,21 @@ package ops
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"errors"
 	"io"
+	"math/big"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/dandan002/copyroom/internal/config"
 )
@@ -94,10 +99,29 @@ func TestReach(t *testing.T) {
 // Behind most home routers, the server's own address leads to the router from inside its network, and the check has
 // to go by the certificate the web server in front has.
 func TestReachFromInside(t *testing.T) {
-	front := httptest.NewTLSServer(http.NotFoundHandler()) // its certificate is for example.com
-	defer front.Close()
 	roots := x509.NewCertPool()
-	roots.AddCert(front.Certificate())
+	// front is a web server with a certificate for example.com, made this long ago.
+	front := func(age time.Duration) string {
+		key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cert := &x509.Certificate{SerialNumber: big.NewInt(1), DNSNames: []string{"example.com"}, NotBefore: time.Now().Add(-age), NotAfter: time.Now().Add(time.Hour)}
+		raw, err := x509.CreateCertificate(rand.Reader, cert, cert, key.Public(), key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cert, err = x509.ParseCertificate(raw); err != nil {
+			t.Fatal(err)
+		}
+		roots.AddCert(cert)
+		s := httptest.NewUnstartedServer(http.NotFoundHandler())
+		s.TLS = &tls.Config{Certificates: []tls.Certificate{{Certificate: [][]byte{raw}, PrivateKey: key}}}
+		s.StartTLS()
+		t.Cleanup(s.Close)
+		return s.Listener.Addr().String()
+	}
+	fresh, old := front(23*time.Hour), front(25*time.Hour)
 	router := &x509.Certificate{Subject: pkix.Name{Organization: []string{"ARRIS Group Inc."}, CommonName: "localhost.localdomain"}}
 	routerAnswers := &tls.CertificateVerificationError{UnverifiedCertificates: []*x509.Certificate{router}, Err: errors.New("broken key size")}
 
@@ -110,11 +134,15 @@ func TestReachFromInside(t *testing.T) {
 		unsure bool
 		want   string // what's said about the web address
 	}{
-		"router's certificate": {"example.com", site{at: here, err: routerAnswers}, front.Listener.Addr().String(), false, true, "your router (ARRIS Group Inc.)"},
-		"router refuses":       {"example.com", site{at: here, err: errors.New("refused")}, front.Listener.Addr().String(), false, true, "leads to your router instead"},
-		"no certificate yet":   {"mail.acme.com", site{at: here, err: routerAnswers}, front.Listener.Addr().String(), false, false, "no certificate yet"},
+		"router's certificate": {"example.com", site{at: here, err: routerAnswers}, old, false, true, "your router (ARRIS Group Inc.)"},
+		"router refuses":       {"example.com", site{at: here, err: errors.New("refused")}, fresh, false, true, "leads to your router instead"},
+		"router speaks http":   {"example.com", site{at: here, err: errors.New("http: server gave HTTP response to HTTPS client")}, old, false, true, "leads to your router instead"},
+		// The ports may have been closed since.
+		"nothing answers":      {"example.com", site{at: here, err: errors.New("refused")}, old, false, false, "./setup.sh --anyway"},
+		"only mail answers":    {"example.com", site{at: here, err: errors.New("refused")}, old, true, false, "Either port 443 is closed"},
+		"no certificate yet":   {"mail.acme.com", site{at: here, err: routerAnswers}, fresh, false, false, "no certificate yet"},
 		"nothing in front":     {"example.com", site{at: here, err: errors.New("refused")}, "", false, false, "Open port 443"},
-		"loops back after all": {"example.com", site{at: here, status: 200}, front.Listener.Addr().String(), true, false, "answers"},
+		"loops back after all": {"example.com", site{at: here, status: 200}, old, true, false, "answers"},
 	} {
 		cfg := config.Config{Hostname: c.host, BaseURL: "https://" + c.host}
 		dial := func(ctx context.Context, network, address string) (net.Conn, error) {
@@ -134,7 +162,7 @@ func TestReachFromInside(t *testing.T) {
 			t.Errorf("%s: web address %+v", name, web)
 		}
 		// Port 25 can't be told from inside either, so it isn't held against the server.
-		if c.unsure && (!mail.Done || !mail.Unsure || mail.Do != "") || !c.unsure && !c.mail && mail.Done {
+		if c.unsure && (!mail.Done || !mail.Unsure || mail.Do != "") || !c.unsure && !c.mail && mail.Done || c.mail && !mail.Done {
 			t.Errorf("%s: incoming mail %+v", name, mail)
 		}
 	}

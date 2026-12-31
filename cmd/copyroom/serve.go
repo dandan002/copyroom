@@ -146,8 +146,10 @@ func watchDirect(ctx context.Context, sending *relay.Source, sender *outbound.Se
 		if err := ops.SaveDirect(ctx, st, steps); err != nil {
 			log.Error("saving whether this server can deliver mail itself", "err", err)
 		}
-		if p, ok := (ops.Direct{Steps: steps}).Problem(); ok {
+		if p, ok := (ops.Direct{Steps: steps}).Problem(); ok && p.StopsMail() {
 			log.Warn("this server can't deliver mail itself", "check", p.Title)
+		} else if ok {
+			log.Warn("some mail from this server may be refused", "check", p.Title)
 		}
 	}
 }
